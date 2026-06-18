@@ -275,6 +275,7 @@
     "tileSaveReturnsToPin": "儲存後回到磁貼",
     "renderHtmlMarkdown": "允許 HTML 標籤渲染",
     "splitScrollSync": "分欄同步捲動",
+    "outlineFollow": "大綱跟隨游標/捲動",
     "title": "應用程式設定",
     "update": {
       "advanced": "進階",
