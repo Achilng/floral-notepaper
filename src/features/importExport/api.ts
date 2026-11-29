@@ -26,7 +26,7 @@ export async function importMarkdownNote(category = ""): Promise<Note | null> {
 
 export async function exportMarkdownNote(note: ExportableNote): Promise<boolean> {
   const path = await save({
-    defaultPath: markdownFileName(note.title),
+    defaultPath: noteExportFileName(note.title, "md"),
     filters: markdownFilters,
   });
 
@@ -38,10 +38,14 @@ export async function exportMarkdownNote(note: ExportableNote): Promise<boolean>
   return true;
 }
 
-function markdownFileName(title: string, translate: TFunction = t): string {
+export function noteExportFileName(
+  title: string,
+  extension: "md" | "pdf",
+  translate: TFunction = t,
+): string {
   const safeTitle =
     safeFileStem(title) || translate("common.untitledNote", { defaultValue: "无标题笔记" });
-  return `${safeTitle}.md`;
+  return `${safeTitle}.${extension}`;
 }
 
 function safeFileStem(value: string): string {

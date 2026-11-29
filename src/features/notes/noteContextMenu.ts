@@ -1,6 +1,6 @@
 import { t, type TFunction } from "i18next";
 
-export type NoteContextMenuAction = "export" | "move" | "delete";
+export type NoteContextMenuAction = "export" | "exportPdf" | "move" | "delete";
 
 export interface NoteContextMenuItem {
   action: NoteContextMenuAction;
@@ -8,8 +8,11 @@ export interface NoteContextMenuItem {
   tone?: "danger";
 }
 
-export function getNoteContextMenuItems(translate: TFunction = t): NoteContextMenuItem[] {
-  return [
+export function getNoteContextMenuItems(
+  translate: TFunction = t,
+  canExportPdf = false,
+): NoteContextMenuItem[] {
+  const items: NoteContextMenuItem[] = [
     {
       action: "export",
       label: translate("noteMenu.export", { defaultValue: "导出 Markdown" }),
@@ -24,4 +27,11 @@ export function getNoteContextMenuItems(translate: TFunction = t): NoteContextMe
       tone: "danger",
     },
   ];
+  if (canExportPdf) {
+    items.splice(1, 0, {
+      action: "exportPdf",
+      label: translate("noteMenu.exportPdf", { defaultValue: "导出 PDF" }),
+    });
+  }
+  return items;
 }

@@ -446,6 +446,7 @@ export function MainWindow({
   const loadEpoch = useLoadEpoch();
   // 串行化所有保存请求，避免自动保存与切换触发的保存并发写同一篇笔记
   const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const pdfExportPending = useRef(false);
 
   const selectedNote = useMemo(
     () => notes.find((note) => note.id === selectedId) ?? null,
@@ -468,7 +469,13 @@ export function MainWindow({
     () => notes.find((note) => note.id === noteMenu?.noteId) ?? null,
     [noteMenu?.noteId, notes],
   );
-  const noteContextMenuItems = useMemo(() => getNoteContextMenuItems(t), [t]);
+  const canExportPdf =
+    typeof navigator !== "undefined" &&
+    (navigator.userAgent.includes("Windows") || navigator.platform.toLowerCase().startsWith("win"));
+  const noteContextMenuItems = useMemo(
+    () => getNoteContextMenuItems(t, canExportPdf),
+    [t, canExportPdf],
+  );
   const saveStateLabel = useMemo<Record<SaveState, string>>(
     () => ({
       idle: t("main.statusBar.saveState.idle", { defaultValue: "未选择" }),
@@ -1522,6 +1529,12 @@ export function MainWindow({
       return;
     }
 
+    if (action === "exportPdf") {
+      setNoteMenuClosing(true);
+      void handleExportPdf(note.id);
+      return;
+    }
+
     if (action === "move") {
       setNoteMenuMode("move");
       return;
@@ -1529,6 +1542,28 @@ export function MainWindow({
 
     setNoteMenuClosing(true);
     void handleDeleteNote(note.id);
+  };
+
+  const handleExportPdf = async (id: string) => {
+    if (pdfExportPending.current) return;
+    pdfExportPending.current = true;
+    try {
+      const note =
+        id === selectedIdRef.current
+          ? { title: titleValueRef.current, content: contentValueRef.current }
+          : await getNote(id);
+      const { exportNotePdf } = await import("../features/importExport/pdf");
+      const exported = await exportNotePdf(note, {
+        imageBaseDir: imageBaseDir ?? undefined,
+        renderHtml: settingsConfig?.renderHtmlMarkdown,
+        fontSize: settingsConfig?.fontSize,
+      });
+      if (exported) showToast(t("noteMenu.exportPdfSuccess"), "info");
+    } catch (error) {
+      showToast(t("noteMenu.exportPdfFailed", { message: getErrorMessage(error) }));
+    } finally {
+      pdfExportPending.current = false;
+    }
   };
 
   const handleMoveNote = async (noteId: string, targetCategory: string) => {

@@ -163,6 +163,9 @@
   "noteMenu": {
     "delete": "Delete Note",
     "export": "Export Markdown",
+    "exportPdf": "Export PDF",
+    "exportPdfFailed": "Could not export PDF: {{message}}",
+    "exportPdfSuccess": "PDF exported",
     "moveToCategory": "Move to category…"
   },
   "notepad": {

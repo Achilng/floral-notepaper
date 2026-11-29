@@ -1,0 +1,88 @@
+.note-pdf-document {
+  --color-paper: #fff;
+  --color-paper-warm: #f5f5f5;
+  --color-paper-deep: #d3d3d3;
+  --color-ink: #171717;
+  --color-ink-soft: #303030;
+  --color-bamboo: #2d5a3d;
+  --color-bamboo-light: #3a6b4a;
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 174mm;
+  opacity: 0;
+  pointer-events: none;
+  color: var(--color-ink);
+  color-scheme: light;
+  overflow-wrap: anywhere;
+}
+
+.note-pdf-title {
+  margin: 0 0 0.7em;
+  font-size: 24pt;
+  font-weight: 700;
+}
+
+.note-pdf-document .katex-display {
+  overflow: visible;
+}
+
+@media print {
+  @page note-pdf {
+    size: A4;
+    margin: 18mm;
+  }
+
+  html:has(> body > .note-pdf-document),
+  body:has(> .note-pdf-document) {
+    width: auto;
+    height: auto;
+    overflow: visible;
+    background: white;
+  }
+
+  body:has(> .note-pdf-document) > :not(.note-pdf-document) {
+    display: none !important;
+  }
+
+  .note-pdf-document {
+    page: note-pdf;
+    position: static;
+    width: auto;
+    opacity: 1;
+    print-color-adjust: exact;
+  }
+
+  .note-pdf-document :is(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid-page;
+  }
+
+  .note-pdf-document :is(.katex-display, img, tr) {
+    break-inside: avoid;
+  }
+
+  .note-pdf-document img {
+    max-width: 100%;
+    max-height: 230mm;
+    object-fit: contain;
+  }
+
+  .note-pdf-document :is(pre, .overflow-x-auto) {
+    overflow: visible;
+  }
+
+  .note-pdf-document pre code {
+    white-space: pre-wrap;
+  }
+
+  .note-pdf-document .markdown-code-block button {
+    display: none;
+  }
+
+  :root .note-pdf-document .markdown-alert {
+    background: var(--color-paper-warm);
+  }
+
+  :root .note-pdf-document .markdown-alert-title {
+    color: var(--color-ink);
+  }
+}

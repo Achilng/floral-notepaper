@@ -163,6 +163,9 @@
   "noteMenu": {
     "delete": "刪除筆記",
     "export": "匯出 Markdown",
+    "exportPdf": "匯出 PDF",
+    "exportPdfFailed": "匯出 PDF 失敗：{{message}}",
+    "exportPdfSuccess": "PDF 已匯出",
     "moveToCategory": "移至分類…"
   },
   "notepad": {

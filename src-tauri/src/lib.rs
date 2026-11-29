@@ -1,6 +1,7 @@
 pub mod desktop;
 pub mod json_io;
 pub mod locales;
+mod pdf_export;
 pub mod services;
 pub mod updater;
 
@@ -476,6 +477,7 @@ pub fn run() {
             notes_delete,
             notes_import_markdown,
             notes_export_markdown,
+            pdf_export::notes_export_pdf,
             notes_move_category,
             read_external_file,
             save_external_file,
