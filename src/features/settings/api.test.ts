@@ -52,6 +52,7 @@ describe("settings api", () => {
       tileRenderMarkdown: false,
       renderHtmlMarkdown: false,
       splitScrollSync: true,
+      splitPreviewFollowCaret: false,
       openAtCursor: true,
     };
     mockedInvoke.mockResolvedValue(config);
@@ -86,6 +87,7 @@ describe("settings api", () => {
       tileRenderMarkdown: false,
       renderHtmlMarkdown: false,
       splitScrollSync: true,
+      splitPreviewFollowCaret: true,
       openAtCursor: true,
     };
     mockedInvoke.mockResolvedValue(config);

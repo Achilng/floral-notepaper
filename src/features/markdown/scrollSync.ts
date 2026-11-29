@@ -150,21 +150,12 @@ function parseBlocks(text: string): ParsedBlock[] {
   return blocks;
 }
 
-/** 测量每个块在 textarea 中的 scrollTop 偏移量，支持 AbortSignal 取消。 */
-export async function measureBlockOffsets(
-  content: string,
-  sourceTextarea: HTMLTextAreaElement,
-  signal?: AbortSignal,
-): Promise<number[]> {
-  const blocks = parseBlocks(content);
-  if (blocks.length === 0) return [];
-
+function createTextareaMirror(sourceTextarea: HTMLTextAreaElement) {
   const style = getComputedStyle(sourceTextarea);
   const paddingTop = parseFloat(style.paddingTop) || 0;
   const measure = document.createElement("div");
   const width =
     style.width && style.width !== "auto" ? style.width : `${sourceTextarea.clientWidth}px`;
-  const markers: HTMLElement[] = [];
 
   measure.style.cssText = `
     position: fixed; top: -9999px; left: -9999px; visibility: hidden;
@@ -181,7 +172,44 @@ export async function measureBlockOffsets(
       return `${cssName}: ${style[property]};`;
     }).join("\n    ")}
   `;
+  return { measure, paddingTop, style };
+}
 
+function createLineMarker() {
+  const marker = document.createElement("span");
+  marker.style.cssText =
+    "display: inline-block; width: 0; height: 0; overflow: hidden; line-height: 0; font-size: 0; vertical-align: top;";
+  return marker;
+}
+
+export function measureTextareaLine(textarea: HTMLTextAreaElement, offset: number): number {
+  const { measure, paddingTop, style } = createTextareaMirror(textarea);
+  const borderBox = style.boxSizing === "border-box";
+  const left = borderBox ? style.borderLeftWidth : style.paddingLeft;
+  const right = borderBox ? style.borderRightWidth : style.paddingRight;
+  const inlineEdges = (parseFloat(left) || 0) + (parseFloat(right) || 0);
+  measure.style.width = `${textarea.clientWidth + (borderBox ? inlineEdges : -inlineEdges)}px`;
+  const source = textarea.value;
+  const lineStart = offset > 0 ? source.lastIndexOf("\n", offset - 1) + 1 : 0;
+  const marker = createLineMarker();
+  measure.append(source.slice(0, lineStart), marker);
+  document.body.appendChild(measure);
+  const top = Math.max(0, marker.offsetTop - paddingTop);
+  measure.remove();
+  return top;
+}
+
+/** 测量每个块在 textarea 中的 scrollTop 偏移量，支持 AbortSignal 取消。 */
+export async function measureBlockOffsets(
+  content: string,
+  sourceTextarea: HTMLTextAreaElement,
+  signal?: AbortSignal,
+): Promise<number[]> {
+  const blocks = parseBlocks(content);
+  if (blocks.length === 0) return [];
+
+  const { measure, paddingTop } = createTextareaMirror(sourceTextarea);
+  const markers: HTMLElement[] = [];
   const markerLines = new Map<number, number>();
   blocks.forEach((block, index) => markerLines.set(block.startLine, index));
 
@@ -190,9 +218,7 @@ export async function measureBlockOffsets(
     const line = lines[lineIndex];
     const markerIndex = markerLines.get(lineIndex);
     if (markerIndex !== undefined) {
-      const marker = document.createElement("span");
-      marker.style.cssText =
-        "display: inline-block; width: 0; height: 0; overflow: hidden; line-height: 0; font-size: 0; vertical-align: top;";
+      const marker = createLineMarker();
       markers[markerIndex] = marker;
       measure.appendChild(marker);
     }

@@ -1,22 +1,36 @@
-import { createContext, useContext, useState, useCallback, useMemo } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import type { InputHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
 import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
-import rehypeRaw from "rehype-raw";
-import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import rehypeSlug from "rehype-slug";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import type { Components, ExtraProps } from "react-markdown";
 import "katex/dist/katex.min.css";
-import remarkAlerts from "./remarkAlerts";
 import rehypeTaskLists from "./rehypeTaskLists";
 import { resolveMarkdownImageSrc } from "./imageSrc";
+import { htmlPlugins, remarkPlugins } from "./markdownPlugins";
+import {
+  getPreviewStructure,
+  rehypeSourceLocations,
+  sourceLocationAttributes,
+  type PreviewStructure,
+} from "./outline";
 
-function CodeBlock({ children, language }: { children: React.ReactNode; language?: string }) {
+function CodeBlock({
+  children,
+  language,
+  node,
+}: { children: React.ReactNode; language?: string } & ExtraProps) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
 
@@ -29,7 +43,7 @@ function CodeBlock({ children, language }: { children: React.ReactNode; language
   }, [children]);
 
   return (
-    <div className="markdown-code-block my-3 relative group">
+    <div {...sourceLocationAttributes(node)} className="markdown-code-block my-3 relative group">
       <pre
         className={`markdown-code-scroll m-0 px-4 rounded bg-paper-warm/80 overflow-x-auto ${
           language ? "pt-8 pb-3" : "py-3"
@@ -72,37 +86,17 @@ interface MarkdownPreviewProps {
   renderHtml?: boolean;
   imageBaseDir?: string;
   onContentChange?: (content: string) => void;
+  onStructureChange?: (structure: PreviewStructure) => void;
 }
 
 const TaskListContext = createContext<((offset: number, checked: boolean) => void) | undefined>(
   undefined,
 );
 
-const remarkPlugins = [remarkGfm, remarkMath, remarkAlerts];
-const sanitizeSchema = {
-  ...defaultSchema,
-  tagNames: [...(defaultSchema.tagNames ?? []), "mark", "center", "font", "u", "abbr"],
-  attributes: {
-    ...defaultSchema.attributes,
-    "*": [
-      ...(defaultSchema.attributes?.["*"] ?? []),
-      "style",
-      "className",
-      "data-alert-type",
-      "dataAlertType",
-    ],
-    font: ["color", "size", "face"],
-    abbr: ["title"],
-  },
-};
 const rehypePluginsDefault = [rehypeKatex, rehypeSlug, rehypeTaskLists];
-const rehypePluginsWithHtml = [
-  rehypeRaw,
-  [rehypeSanitize, sanitizeSchema],
-  rehypeKatex,
-  rehypeSlug,
-  rehypeTaskLists,
-] as Parameters<typeof Markdown>[0]["rehypePlugins"];
+const rehypePluginsWithHtml = [...htmlPlugins, ...rehypePluginsDefault];
+const rehypePluginsWithLocations = [rehypeSourceLocations, ...rehypePluginsDefault];
+const rehypeHtmlWithLocations = [...htmlPlugins, ...rehypePluginsWithLocations];
 
 function AlertIcon({ type }: { type: string }) {
   switch (type) {
@@ -142,13 +136,7 @@ function AlertIcon({ type }: { type: string }) {
   }
 }
 
-function Blockquote({
-  children,
-  node,
-}: {
-  children?: React.ReactNode;
-  node?: { properties?: Record<string, unknown> };
-}) {
+function Blockquote({ children, node }: { children?: React.ReactNode } & ExtraProps) {
   const { t } = useTranslation();
   const alertType =
     ((node?.properties?.dataAlertType || node?.properties?.["data-alert-type"]) as string) ?? "";
@@ -162,7 +150,11 @@ function Blockquote({
     };
 
     return (
-      <div className={`markdown-alert markdown-alert-${alertType}`} role="note">
+      <div
+        {...sourceLocationAttributes(node)}
+        className={`markdown-alert markdown-alert-${alertType}`}
+        role="note"
+      >
         <p className="markdown-alert-title">
           <AlertIcon type={alertType} />
           {alertTitleMap[alertType] ?? alertType.toUpperCase()}
@@ -172,34 +164,57 @@ function Blockquote({
     );
   }
   return (
-    <blockquote className="border-l-2 border-bamboo/40 pl-4 my-3 text-ink-soft/80 italic leading-[1.9]">
+    <blockquote
+      {...sourceLocationAttributes(node)}
+      className="border-l-2 border-bamboo/40 pl-4 my-3 text-ink-soft/80 italic leading-[1.9]"
+    >
       {children}
     </blockquote>
   );
 }
 
 const staticComponents: Components = {
-  h1: ({ children, id }) => (
-    <h1 id={id} className="text-[1.57em] font-display font-bold text-ink mt-6 mb-4 tracking-wide">
+  h1: ({ children, id, node }) => (
+    <h1
+      id={id}
+      {...sourceLocationAttributes(node)}
+      className="text-[1.57em] font-display font-bold text-ink mt-6 mb-4 tracking-wide"
+    >
       {children}
     </h1>
   ),
-  h2: ({ children, id }) => (
-    <h2 id={id} className="text-[1.21em] font-display font-bold text-ink mt-7 mb-3 tracking-wide">
+  h2: ({ children, id, node }) => (
+    <h2
+      id={id}
+      {...sourceLocationAttributes(node)}
+      className="text-[1.21em] font-display font-bold text-ink mt-7 mb-3 tracking-wide"
+    >
       {children}
     </h2>
   ),
-  h3: ({ children, id }) => (
-    <h3 id={id} className="text-[1.07em] font-display font-bold text-ink mt-5 mb-2 tracking-wide">
+  h3: ({ children, id, node }) => (
+    <h3
+      id={id}
+      {...sourceLocationAttributes(node)}
+      className="text-[1.07em] font-display font-bold text-ink mt-5 mb-2 tracking-wide"
+    >
       {children}
     </h3>
   ),
-  h4: ({ children, id }) => (
-    <h4 id={id} className="text-[1em] font-display font-semibold text-ink mt-4 mb-2 tracking-wide">
+  h4: ({ children, id, node }) => (
+    <h4
+      id={id}
+      {...sourceLocationAttributes(node)}
+      className="text-[1em] font-display font-semibold text-ink mt-4 mb-2 tracking-wide"
+    >
       {children}
     </h4>
   ),
-  p: ({ children }) => <p className="text-ink-soft leading-[1.9]">{children}</p>,
+  p: ({ children, node }) => (
+    <p {...sourceLocationAttributes(node)} className="text-ink-soft leading-[1.9]">
+      {children}
+    </p>
+  ),
   strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
   em: ({ children }) => <em className="italic text-bamboo-light">{children}</em>,
   blockquote: Blockquote,
@@ -213,9 +228,16 @@ const staticComponents: Components = {
       {children}
     </ol>
   ),
-  li: ({ children }) => <li className="text-ink-soft leading-[1.9]">{children}</li>,
-  hr: () => (
-    <hr className="my-6 border-none h-px bg-gradient-to-r from-transparent via-paper-deep to-transparent" />
+  li: ({ children, node }) => (
+    <li {...sourceLocationAttributes(node)} className="text-ink-soft leading-[1.9]">
+      {children}
+    </li>
+  ),
+  hr: ({ node }) => (
+    <hr
+      {...sourceLocationAttributes(node)}
+      className="my-6 border-none h-px bg-gradient-to-r from-transparent via-paper-deep to-transparent"
+    />
   ),
   code: ({ className, children }) => {
     const isBlock = className?.startsWith("language-") || String(children).includes("\n");
@@ -232,7 +254,7 @@ const staticComponents: Components = {
       </code>
     );
   },
-  pre: ({ children }) => {
+  pre: ({ children, node }) => {
     // Extract language from the <code> element's className
     let language = "";
     if (
@@ -245,7 +267,11 @@ const staticComponents: Components = {
       if (match) language = match[1];
     }
 
-    return <CodeBlock language={language}>{children}</CodeBlock>;
+    return (
+      <CodeBlock language={language} node={node}>
+        {children}
+      </CodeBlock>
+    );
   },
   a: ({ href, children }) => (
     <a
@@ -311,8 +337,23 @@ export function MarkdownPreview({
   renderHtml = false,
   imageBaseDir,
   onContentChange,
+  onStructureChange,
 }: MarkdownPreviewProps) {
   const { t } = useTranslation();
+  const previewRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (onStructureChange && previewRef.current) {
+      onStructureChange(getPreviewStructure(previewRef.current, content));
+    }
+  }, [content, renderHtml, onStructureChange]);
+  const rehypePlugins = onStructureChange
+    ? renderHtml
+      ? rehypeHtmlWithLocations
+      : rehypePluginsWithLocations
+    : renderHtml
+      ? rehypePluginsWithHtml
+      : rehypePluginsDefault;
+
   const components = useMemo<Components>(
     () => ({
       ...staticComponents,
@@ -344,11 +385,15 @@ export function MarkdownPreview({
           : undefined
       }
     >
-      <div className="font-body markdown-selectable" style={{ fontSize: `${fontSize}px` }}>
+      <div
+        ref={previewRef}
+        className="font-body markdown-selectable"
+        style={{ fontSize: `${fontSize}px` }}
+      >
         {content.trim() ? (
           <Markdown
             remarkPlugins={remarkPlugins}
-            rehypePlugins={renderHtml ? rehypePluginsWithHtml : rehypePluginsDefault}
+            rehypePlugins={rehypePlugins}
             components={components}
           >
             {content}
