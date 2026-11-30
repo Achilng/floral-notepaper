@@ -1,18 +1,25 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { ViewMode } from "../settings/types";
 import {
   findHeadingAtOffset,
   findHeadingInPreview,
   findPreviewLocation,
+  readPreviewPosition,
   type OutlineDocument,
   type PreviewStructure,
 } from "./outline";
-import { measureTextareaLine } from "./scrollSync";
+import { measureTextareaLine, readEditorPosition, restoreEditorPosition } from "./scrollSync";
 
 const OUTLINE_PREFERENCE = "markdown-outline-open";
 const EMPTY_OUTLINE: OutlineDocument = { source: "", headings: [] };
 type OutlinePositionSource = "editor" | "preview";
+interface ViewPosition {
+  noteId: string;
+  offset: number;
+  selection?: [start: number, end: number, direction: "forward" | "backward" | "none"];
+  previewPending: boolean;
+}
 
 function previewTop(preview: HTMLElement, target: HTMLElement) {
   const top =
@@ -54,6 +61,8 @@ export function useMarkdownNavigation({
   outlineOpenRef.current = outlineOpen;
   const highlightSource = useRef<OutlinePositionSource>(viewMode === "edit" ? "editor" : "preview");
   const highlightFrame = useRef(0);
+  const browsingSurface = useRef<OutlinePositionSource>(viewMode === "edit" ? "editor" : "preview");
+  const pendingPosition = useRef<ViewPosition | null>(null);
   const requestedCaret = useRef(false);
   const caretFrame = useRef(0);
   const caretEnabled = viewMode === "split" && followCaret;
@@ -93,9 +102,71 @@ export function useMarkdownNavigation({
     [editorRef, previewRef],
   );
 
-  const trackPreviewScroll = useCallback(() => scheduleHighlight("preview"), [scheduleHighlight]);
+  const trackEditorScroll = useCallback(() => {
+    browsingSurface.current = "editor";
+  }, []);
+
+  const trackPreviewScroll = useCallback(() => {
+    browsingSurface.current = "preview";
+    scheduleHighlight("preview");
+  }, [scheduleHighlight]);
+
+  const rememberViewPosition = useCallback(
+    (nextMode: ViewMode) => {
+      if (!noteId) return;
+      const preview = previewRef.current;
+      const structure = structureRef.current;
+      const editor = editorRef.current;
+      // A lazy preview can still be mounting after a quick mode change.
+      const previous = pendingPosition.current?.noteId === noteId ? pendingPosition.current : null;
+      const fromPreview =
+        viewMode === "preview" || (viewMode === "split" && browsingSurface.current === "preview");
+      const previewReady =
+        preview &&
+        structure &&
+        (structure.locations.length === 0
+          ? Boolean(preview.firstElementChild)
+          : preview.contains(structure.locations[0].element));
+      const offset =
+        fromPreview && previewReady
+          ? readPreviewPosition(preview, structure.locations)
+          : previous?.previewPending && fromPreview
+            ? previous.offset
+            : editor
+              ? readEditorPosition(editor)
+              : 0;
+      pendingPosition.current = {
+        noteId,
+        offset,
+        selection:
+          !fromPreview && editor
+            ? [editor.selectionStart, editor.selectionEnd, editor.selectionDirection]
+            : undefined,
+        previewPending: nextMode !== "edit",
+      };
+    },
+    [editorRef, noteId, previewRef, viewMode],
+  );
+
+  useLayoutEffect(() => {
+    const position = pendingPosition.current;
+    if (!position || position.noteId !== noteId) {
+      pendingPosition.current = null;
+      return;
+    }
+    const editor = editorRef.current;
+    if (editor) {
+      suppressScrollSync();
+      editor.setSelectionRange(
+        ...(position.selection ?? ([position.offset, position.offset, "none"] as const)),
+      );
+      restoreEditorPosition(editor, position.offset);
+    }
+    if (viewMode === "edit") pendingPosition.current = null;
+  }, [editorRef, noteId, suppressScrollSync, viewMode]);
 
   const scheduleCaretSync = useCallback(() => {
+    browsingSurface.current = "editor";
     scheduleHighlight("editor");
     if (!caretEnabled) return;
     requestedCaret.current = true;
@@ -159,10 +230,18 @@ export function useMarkdownNavigation({
       outlineRef.current = structure;
       structureRef.current = structure;
       setOutline(structure);
+      const position = pendingPosition.current;
+      const preview = previewRef.current;
+      if (position?.previewPending && position.noteId === noteId && preview) {
+        const target = findPreviewLocation(structure.locations, position.offset);
+        suppressScrollSync();
+        preview.scrollTop = position.offset && target ? previewTop(preview, target) : 0;
+        pendingPosition.current = null;
+      }
       scheduleHighlight(highlightSource.current);
       if (requestedCaret.current) scheduleCaretSync();
     },
-    [scheduleCaretSync, scheduleHighlight],
+    [noteId, previewRef, scheduleCaretSync, scheduleHighlight, suppressScrollSync],
   );
 
   const jumpToHeading = useCallback(
@@ -200,5 +279,7 @@ export function useMarkdownNavigation({
     jumpToHeading,
     scheduleCaretSync,
     trackPreviewScroll,
+    trackEditorScroll,
+    rememberViewPosition,
   };
 }

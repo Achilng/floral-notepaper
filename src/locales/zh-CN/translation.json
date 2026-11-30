@@ -61,6 +61,9 @@
     "copy": "复制",
     "emptyHint": "预览区会显示当前笔记内容",
     "outline": "大纲",
+    "collapseOutlineHeading": "折叠 {{heading}}",
+    "expandOutlineHeading": "展开 {{heading}}",
+    "resizeOutline": "调整大纲宽度",
     "alert": {
       "note": "备注",
       "tip": "提示",

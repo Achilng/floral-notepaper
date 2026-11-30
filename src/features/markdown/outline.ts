@@ -167,6 +167,17 @@ export function findHeadingAtOffset(headings: OutlineHeading[], offset: number):
   return headings[index]?.offset ?? null;
 }
 
+export function readPreviewPosition(preview: HTMLElement, locations: PreviewLocation[]): number {
+  if (preview.scrollTop < 1) return 0;
+  // Leave a small tolerance for the rounded scrollTop applied when a heading is restored.
+  const edge = preview.getBoundingClientRect().top + preview.clientTop + 16;
+  const index = lastMatchingIndex(
+    locations,
+    ({ element }) => element.getBoundingClientRect().top <= edge,
+  );
+  return locations[index]?.offset ?? 0;
+}
+
 export function findHeadingInPreview(
   preview: HTMLElement,
   headings: PreviewLocation[],

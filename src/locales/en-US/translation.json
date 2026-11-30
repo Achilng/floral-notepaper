@@ -61,6 +61,9 @@
     "copy": "Copy",
     "emptyHint": "Preview of the current note",
     "outline": "Outline",
+    "collapseOutlineHeading": "Collapse {{heading}}",
+    "expandOutlineHeading": "Expand {{heading}}",
+    "resizeOutline": "Resize outline",
     "alert": {
       "note": "Note",
       "tip": "Tip",

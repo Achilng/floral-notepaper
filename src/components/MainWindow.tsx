@@ -1915,6 +1915,8 @@ export function MainWindow({
     jumpToHeading,
     scheduleCaretSync,
     trackPreviewScroll,
+    trackEditorScroll,
+    rememberViewPosition,
   } = useMarkdownNavigation({
     viewMode,
     noteId: selectedId,
@@ -1925,6 +1927,11 @@ export function MainWindow({
   });
   const outlineId = useId();
   const outlineLabel = t("markdown.outline");
+  const changeViewMode = (nextMode: ViewMode) => {
+    if (nextMode === viewMode) return;
+    rememberViewPosition(nextMode);
+    setViewMode(nextMode);
+  };
 
   const scheduleSyncedScroll = useCallback(
     (source: "editor" | "preview") => {
@@ -1948,14 +1955,15 @@ export function MainWindow({
   );
 
   const handleEditorScroll = useCallback(() => {
-    if (viewMode !== "split" || !scrollSyncEnabled || !scrollMaps.current) return;
     if (scrollSource.current === "preview" || scrollSource.current === "navigation") return;
+    trackEditorScroll();
+    if (viewMode !== "split" || !scrollSyncEnabled || !scrollMaps.current) return;
 
     scrollSource.current = "editor";
     cancelAnimationFrame(scrollReleaseRafRef.current);
     scrollReleaseRafRef.current = 0;
     scheduleSyncedScroll("editor");
-  }, [scheduleSyncedScroll, scrollSyncEnabled, viewMode]);
+  }, [scheduleSyncedScroll, scrollSyncEnabled, trackEditorScroll, viewMode]);
 
   const handlePreviewScroll = useCallback(() => {
     if (scrollSource.current === "editor" || scrollSource.current === "navigation") return;
@@ -2948,7 +2956,7 @@ export function MainWindow({
               <SlidingButtonGroup
                 options={viewModeOptions}
                 value={viewMode}
-                onChange={setViewMode}
+                onChange={changeViewMode}
                 buttonClassName="px-3 py-1"
               />
             </div>
@@ -3011,6 +3019,7 @@ export function MainWindow({
                 label={outlineLabel}
                 open={outlineOpen && Boolean(selectedId)}
                 headings={outline.headings}
+                noteId={selectedId}
                 activeOffset={activeHeadingOffset}
                 onJump={jumpToHeading}
               />
