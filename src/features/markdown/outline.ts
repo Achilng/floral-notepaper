@@ -20,6 +20,7 @@ interface PreviewLocation {
 
 export interface PreviewStructure extends OutlineDocument {
   locations: PreviewLocation[];
+  headingLocations: PreviewLocation[];
 }
 
 export function normalizeMarkdownSource(source: string): string {
@@ -130,26 +131,54 @@ export function sourceLocationAttributes(node: Element | undefined) {
 export function getPreviewStructure(preview: HTMLElement, source: string): PreviewStructure {
   const headings: OutlineHeading[] = [];
   const locations: PreviewLocation[] = [];
+  const headingLocations: PreviewLocation[] = [];
   for (const element of preview.querySelectorAll<HTMLElement>("[data-markdown-offset]")) {
     const offset = Number(element.dataset.markdownOffset);
     const label = element.dataset.markdownHeading;
-    if (label) headings.push({ label, offset, level: Number(element.tagName[1]) });
-    locations.push({ element, offset });
+    const location = { element, offset };
+    if (label) {
+      headings.push({ label, offset, level: Number(element.tagName[1]) });
+      headingLocations.push(location);
+    }
+    locations.push(location);
   }
   locations.sort((a, b) => a.offset - b.offset);
-  return { source: normalizeMarkdownSource(source), headings, locations };
+  return { source: normalizeMarkdownSource(source), headings, locations, headingLocations };
 }
 
-export function findPreviewLocation(
-  locations: PreviewStructure["locations"],
-  offset: number,
-): HTMLElement | undefined {
+function lastMatchingIndex<T>(items: readonly T[], matches: (item: T) => boolean): number {
   let low = 0;
-  let high = locations.length;
+  let high = items.length;
   while (low < high) {
     const middle = (low + high) >>> 1;
-    if (locations[middle].offset <= offset) low = middle + 1;
+    if (matches(items[middle])) low = middle + 1;
     else high = middle;
   }
-  return locations[Math.max(0, low - 1)]?.element;
+  return low - 1;
+}
+
+export function findPreviewLocation(locations: PreviewLocation[], offset: number) {
+  const index = lastMatchingIndex(locations, (location) => location.offset <= offset);
+  return locations[Math.max(0, index)]?.element;
+}
+
+export function findHeadingAtOffset(headings: OutlineHeading[], offset: number): number | null {
+  const index = lastMatchingIndex(headings, (heading) => heading.offset <= offset);
+  return headings[index]?.offset ?? null;
+}
+
+export function findHeadingInPreview(
+  preview: HTMLElement,
+  headings: PreviewLocation[],
+): number | null {
+  if (!headings.length || !preview.contains(headings[0].element)) return null;
+  const maxScroll = preview.scrollHeight - preview.clientHeight;
+  if (maxScroll > 0 && maxScroll - preview.scrollTop <= 1)
+    return headings[headings.length - 1].offset;
+  const readingLine = preview.getBoundingClientRect().top + preview.clientTop + 40;
+  const index = lastMatchingIndex(
+    headings,
+    ({ element }) => element.getBoundingClientRect().top <= readingLine,
+  );
+  return headings[index]?.offset ?? null;
 }

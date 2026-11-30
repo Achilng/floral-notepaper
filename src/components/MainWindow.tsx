@@ -1908,11 +1908,13 @@ export function MainWindow({
   const {
     outlineOpen,
     outline,
+    activeHeadingOffset,
     toggleOutline,
     receiveEditorOutline,
     receivePreviewStructure,
     jumpToHeading,
     scheduleCaretSync,
+    trackPreviewScroll,
   } = useMarkdownNavigation({
     viewMode,
     noteId: selectedId,
@@ -1956,14 +1958,15 @@ export function MainWindow({
   }, [scheduleSyncedScroll, scrollSyncEnabled, viewMode]);
 
   const handlePreviewScroll = useCallback(() => {
-    if (viewMode !== "split" || !scrollSyncEnabled || !scrollMaps.current) return;
     if (scrollSource.current === "editor" || scrollSource.current === "navigation") return;
+    trackPreviewScroll();
+    if (viewMode !== "split" || !scrollSyncEnabled || !scrollMaps.current) return;
 
     scrollSource.current = "preview";
     cancelAnimationFrame(scrollReleaseRafRef.current);
     scrollReleaseRafRef.current = 0;
     scheduleSyncedScroll("preview");
-  }, [scheduleSyncedScroll, scrollSyncEnabled, viewMode]);
+  }, [scheduleSyncedScroll, scrollSyncEnabled, trackPreviewScroll, viewMode]);
 
   useEffect(() => cancelScheduledScrollSync, [cancelScheduledScrollSync]);
 
@@ -3008,6 +3011,7 @@ export function MainWindow({
                 label={outlineLabel}
                 open={outlineOpen && Boolean(selectedId)}
                 headings={outline.headings}
+                activeOffset={activeHeadingOffset}
                 onJump={jumpToHeading}
               />
               {viewMode === "edit" && outlineOpen && selectedId && (

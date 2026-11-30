@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { ViewMode } from "../settings/types";
-import { findPreviewLocation, type OutlineDocument, type PreviewStructure } from "./outline";
+import {
+  findHeadingAtOffset,
+  findHeadingInPreview,
+  findPreviewLocation,
+  type OutlineDocument,
+  type PreviewStructure,
+} from "./outline";
 import { measureTextareaLine } from "./scrollSync";
 
 const OUTLINE_PREFERENCE = "markdown-outline-open";
 const EMPTY_OUTLINE: OutlineDocument = { source: "", headings: [] };
+type OutlinePositionSource = "editor" | "preview";
 
 function previewTop(preview: HTMLElement, target: HTMLElement) {
   const top =
@@ -40,7 +47,13 @@ export function useMarkdownNavigation({
     }
   });
   const [outline, setOutline] = useState(EMPTY_OUTLINE);
+  const [activeHeadingOffset, setActiveHeadingOffset] = useState<number | null>(null);
+  const outlineRef = useRef(EMPTY_OUTLINE);
   const structureRef = useRef<PreviewStructure | null>(null);
+  const outlineOpenRef = useRef(outlineOpen);
+  outlineOpenRef.current = outlineOpen;
+  const highlightSource = useRef<OutlinePositionSource>(viewMode === "edit" ? "editor" : "preview");
+  const highlightFrame = useRef(0);
   const requestedCaret = useRef(false);
   const caretFrame = useRef(0);
   const caretEnabled = viewMode === "split" && followCaret;
@@ -55,7 +68,35 @@ export function useMarkdownNavigation({
     }
   }
 
+  const scheduleHighlight = useCallback(
+    (source: OutlinePositionSource) => {
+      highlightSource.current = source;
+      if (!outlineOpenRef.current || highlightFrame.current) return;
+      highlightFrame.current = requestAnimationFrame(() => {
+        highlightFrame.current = 0;
+        if (!outlineOpenRef.current) return;
+        if (highlightSource.current === "editor") {
+          const editor = editorRef.current;
+          const { source, headings } = outlineRef.current;
+          if (!editor || editor.value !== source) return;
+          const caret =
+            editor.selectionDirection === "backward" ? editor.selectionStart : editor.selectionEnd;
+          setActiveHeadingOffset(findHeadingAtOffset(headings, caret));
+        } else {
+          const preview = previewRef.current;
+          const structure = structureRef.current;
+          if (!preview || !structure) return;
+          setActiveHeadingOffset(findHeadingInPreview(preview, structure.headingLocations));
+        }
+      });
+    },
+    [editorRef, previewRef],
+  );
+
+  const trackPreviewScroll = useCallback(() => scheduleHighlight("preview"), [scheduleHighlight]);
+
   const scheduleCaretSync = useCallback(() => {
+    scheduleHighlight("editor");
     if (!caretEnabled) return;
     requestedCaret.current = true;
     if (caretFrame.current) return;
@@ -81,7 +122,20 @@ export function useMarkdownNavigation({
       suppressScrollSync();
       preview.scrollTop = top;
     });
-  }, [caretEnabled, editorRef, previewRef, suppressScrollSync]);
+  }, [caretEnabled, editorRef, previewRef, scheduleHighlight, suppressScrollSync]);
+
+  useEffect(() => {
+    setActiveHeadingOffset(null);
+    scheduleHighlight(viewMode === "edit" ? "editor" : "preview");
+    return () => {
+      cancelAnimationFrame(highlightFrame.current);
+      highlightFrame.current = 0;
+    };
+  }, [noteId, viewMode, scheduleHighlight]);
+
+  useEffect(() => {
+    if (outlineOpen) scheduleHighlight(highlightSource.current);
+  }, [outlineOpen, scheduleHighlight]);
 
   useEffect(() => {
     return () => {
@@ -91,13 +145,24 @@ export function useMarkdownNavigation({
     };
   }, [noteId, caretEnabled]);
 
+  const receiveEditorOutline = useCallback(
+    (document: OutlineDocument) => {
+      outlineRef.current = document;
+      setOutline(document);
+      scheduleHighlight("editor");
+    },
+    [scheduleHighlight],
+  );
+
   const receivePreviewStructure = useCallback(
     (structure: PreviewStructure) => {
+      outlineRef.current = structure;
       structureRef.current = structure;
       setOutline(structure);
+      scheduleHighlight(highlightSource.current);
       if (requestedCaret.current) scheduleCaretSync();
     },
-    [scheduleCaretSync],
+    [scheduleCaretSync, scheduleHighlight],
   );
 
   const jumpToHeading = useCallback(
@@ -106,6 +171,7 @@ export function useMarkdownNavigation({
       const preview = previewRef.current;
       const structure = structureRef.current;
       if (editor && outline.source !== editor.value) return;
+      setActiveHeadingOffset(offset);
 
       if (editor) {
         suppressScrollSync();
@@ -114,9 +180,8 @@ export function useMarkdownNavigation({
         editor.scrollTop = Math.max(0, measureTextareaLine(editor, offset) - 12);
       }
       if (!preview || structure?.source !== outline.source) return;
-      const target = structure.locations.find(
-        ({ element, offset: position }) =>
-          position === offset && element.hasAttribute("data-markdown-heading"),
+      const target = structure.headingLocations.find(
+        (location) => location.offset === offset,
       )?.element;
       if (!target || !preview.contains(target)) return;
       const animate = !editor && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -128,10 +193,12 @@ export function useMarkdownNavigation({
   return {
     outlineOpen,
     outline,
+    activeHeadingOffset,
     toggleOutline,
-    receiveEditorOutline: setOutline,
+    receiveEditorOutline,
     receivePreviewStructure,
     jumpToHeading,
     scheduleCaretSync,
+    trackPreviewScroll,
   };
 }
