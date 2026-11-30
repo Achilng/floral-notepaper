@@ -60,6 +60,10 @@
     "copied": "已复制",
     "copy": "复制",
     "emptyHint": "预览区会显示当前笔记内容",
+    "outline": "大纲",
+    "collapseOutlineHeading": "折叠 {{heading}}",
+    "expandOutlineHeading": "展开 {{heading}}",
+    "resizeOutline": "调整大纲宽度",
     "alert": {
       "note": "备注",
       "tip": "提示",
@@ -269,6 +273,7 @@
     "tileSaveReturnsToPin": "保存后回到磁贴",
     "renderHtmlMarkdown": "允许 HTML 标签渲染",
     "splitScrollSync": "分栏同步滚动",
+    "splitPreviewFollowCaret": "分栏预览跟随光标",
     "title": "应用设置",
     "update": {
       "advanced": "高级",

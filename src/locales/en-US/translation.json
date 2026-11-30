@@ -60,6 +60,10 @@
     "copied": "Copied",
     "copy": "Copy",
     "emptyHint": "Preview of the current note",
+    "outline": "Outline",
+    "collapseOutlineHeading": "Collapse {{heading}}",
+    "expandOutlineHeading": "Expand {{heading}}",
+    "resizeOutline": "Resize outline",
     "alert": {
       "note": "Note",
       "tip": "Tip",
@@ -269,6 +273,7 @@
     "tileSaveReturnsToPin": "Return to tile after saving",
     "renderHtmlMarkdown": "Render HTML tags in Markdown",
     "splitScrollSync": "Split view scroll sync",
+    "splitPreviewFollowCaret": "Preview follows caret in split view",
     "title": "Settings",
     "update": {
       "advanced": "Advanced",

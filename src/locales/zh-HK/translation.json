@@ -60,6 +60,10 @@
     "copied": "已複製",
     "copy": "複製",
     "emptyHint": "預覽區會顯示目前筆記內容",
+    "outline": "大綱",
+    "collapseOutlineHeading": "摺疊 {{heading}}",
+    "expandOutlineHeading": "展開 {{heading}}",
+    "resizeOutline": "調整大綱寬度",
     "alert": {
       "note": "備註",
       "tip": "提示",
@@ -269,6 +273,7 @@
     "tileSaveReturnsToPin": "儲存後回到磁貼",
     "renderHtmlMarkdown": "允許 HTML 標籤渲染",
     "splitScrollSync": "分欄同步捲動",
+    "splitPreviewFollowCaret": "分欄預覽跟隨游標",
     "title": "應用程式設定",
     "update": {
       "advanced": "進階",

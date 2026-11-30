@@ -80,6 +80,8 @@ pub struct AppConfig {
     pub render_html_markdown: bool,
     #[serde(default = "default_split_scroll_sync")]
     pub split_scroll_sync: bool,
+    #[serde(default)]
+    pub split_preview_follow_caret: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface_width: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1159,6 +1161,7 @@ impl NoteStore {
             tile_render_markdown: false,
             render_html_markdown: false,
             split_scroll_sync: true,
+            split_preview_follow_caret: false,
             surface_width: None,
             surface_height: None,
             toggle_visibility_shortcut: default_toggle_visibility_shortcut(),
@@ -1921,6 +1924,7 @@ mod tests {
             tile_render_markdown: false,
             render_html_markdown: false,
             split_scroll_sync: true,
+            split_preview_follow_caret: false,
             surface_width: None,
             surface_height: None,
             toggle_visibility_shortcut: String::new(),

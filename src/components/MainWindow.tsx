@@ -2,6 +2,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -14,7 +15,9 @@ import { useTranslation } from "react-i18next";
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { exportMarkdownNote, importMarkdownNote } from "../features/importExport/api";
-import { MarkdownPreviewLazy as MarkdownPreview } from "../features/markdown/MarkdownPreviewLazy";
+import { MarkdownPreviewPane } from "../features/markdown/MarkdownPreviewPane";
+import { MarkdownOutline } from "../features/markdown/MarkdownOutline";
+import { useMarkdownNavigation } from "../features/markdown/useMarkdownNavigation";
 import { showToast } from "./Toast";
 import {
   createScrollSyncMap,
@@ -108,6 +111,7 @@ const AboutPanel = lazy(() =>
 const SettingsPanel = lazy(() =>
   import("./SettingsPanel").then((module) => ({ default: module.SettingsPanel })),
 );
+const MarkdownSourceOutline = lazy(() => import("../features/markdown/MarkdownSourceOutline"));
 
 interface NoteMenuState {
   x: number;
@@ -413,7 +417,7 @@ export function MainWindow({
     editorToPreview: ScrollSyncMap;
     previewToEditor: ScrollSyncMap;
   } | null>(null);
-  const scrollSource = useRef<"editor" | "preview" | null>(null);
+  const scrollSource = useRef<"editor" | "preview" | "navigation" | null>(null);
   const scrollSyncRafRef = useRef<number>(0);
   const scrollReleaseRafRef = useRef<number>(0);
   const measureDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1337,7 +1341,6 @@ export function MainWindow({
           const savedConfig = await saveConfig(normalizedConfig);
           setSettingsConfig(savedConfig);
           setSavedDataDir(savedConfig.dataDir);
-          setViewMode(normalizeViewMode(savedConfig.defaultViewMode));
 
           if (savedConfig.dataDir !== previousDataDir) {
             const loadedNotes = await refreshNotes();
@@ -1357,11 +1360,14 @@ export function MainWindow({
 
   const handleSettingsChange = useCallback(
     (nextConfig: AppConfig) => {
+      if (nextConfig.defaultViewMode !== settingsConfig?.defaultViewMode) {
+        setViewMode(normalizeViewMode(nextConfig.defaultViewMode));
+      }
       setSettingsConfig(nextConfig);
       void emit("config-changed", nextConfig);
       persistSettings(nextConfig);
     },
-    [persistSettings],
+    [persistSettings, settingsConfig?.defaultViewMode],
   );
 
   const handleCloseSettings = useCallback(() => {
@@ -1598,11 +1604,22 @@ export function MainWindow({
     });
   };
 
-  const markDirty = () => {
+  const markDirty = useCallback(() => {
     if (!selectedId) return;
     saveStateRef.current = "dirty";
     setSaveState("dirty");
-  };
+  }, [selectedId]);
+
+  const handlePreviewContentChange = useCallback(
+    (nextContent: string) => {
+      // Ignore writes from a preview that has not caught up with the editor.
+      if (contentValueRef.current !== deferredContent) return;
+      contentValueRef.current = nextContent;
+      setContent(nextContent);
+      markDirty();
+    },
+    [deferredContent, markDirty],
+  );
 
   const ensureNoteSaved = useCallback(async (): Promise<string | null> => {
     if (selectedId) return selectedId;
@@ -1869,15 +1886,52 @@ export function MainWindow({
     }
   }, [selectedId]);
 
-  const releaseScrollSourceAfterPaint = useCallback((source: "editor" | "preview") => {
-    cancelAnimationFrame(scrollReleaseRafRef.current);
-    scrollReleaseRafRef.current = requestAnimationFrame(() => {
+  const releaseScrollSourceAfterPaint = useCallback(
+    (source: "editor" | "preview" | "navigation") => {
+      cancelAnimationFrame(scrollReleaseRafRef.current);
       scrollReleaseRafRef.current = requestAnimationFrame(() => {
-        if (scrollSource.current === source) scrollSource.current = null;
-        scrollReleaseRafRef.current = 0;
+        scrollReleaseRafRef.current = requestAnimationFrame(() => {
+          if (scrollSource.current === source) scrollSource.current = null;
+          scrollReleaseRafRef.current = 0;
+        });
       });
-    });
-  }, []);
+    },
+    [],
+  );
+
+  const suppressScrollSync = useCallback(() => {
+    cancelScheduledScrollSync();
+    scrollSource.current = "navigation";
+    releaseScrollSourceAfterPaint("navigation");
+  }, [cancelScheduledScrollSync, releaseScrollSourceAfterPaint]);
+
+  const {
+    outlineOpen,
+    outline,
+    activeHeadingOffset,
+    toggleOutline,
+    receiveEditorOutline,
+    receivePreviewStructure,
+    jumpToHeading,
+    scheduleCaretSync,
+    trackPreviewScroll,
+    trackEditorScroll,
+    rememberViewPosition,
+  } = useMarkdownNavigation({
+    viewMode,
+    noteId: selectedId,
+    followCaret: settingsConfig?.splitPreviewFollowCaret ?? false,
+    editorRef: contentRef,
+    previewRef: previewScrollRef,
+    suppressScrollSync,
+  });
+  const outlineId = useId();
+  const outlineLabel = t("markdown.outline");
+  const changeViewMode = (nextMode: ViewMode) => {
+    if (nextMode === viewMode) return;
+    rememberViewPosition(nextMode);
+    setViewMode(nextMode);
+  };
 
   const scheduleSyncedScroll = useCallback(
     (source: "editor" | "preview") => {
@@ -1901,24 +1955,26 @@ export function MainWindow({
   );
 
   const handleEditorScroll = useCallback(() => {
+    if (scrollSource.current === "preview" || scrollSource.current === "navigation") return;
+    trackEditorScroll();
     if (viewMode !== "split" || !scrollSyncEnabled || !scrollMaps.current) return;
-    if (scrollSource.current === "preview") return;
 
     scrollSource.current = "editor";
     cancelAnimationFrame(scrollReleaseRafRef.current);
     scrollReleaseRafRef.current = 0;
     scheduleSyncedScroll("editor");
-  }, [scheduleSyncedScroll, scrollSyncEnabled, viewMode]);
+  }, [scheduleSyncedScroll, scrollSyncEnabled, trackEditorScroll, viewMode]);
 
   const handlePreviewScroll = useCallback(() => {
+    if (scrollSource.current === "editor" || scrollSource.current === "navigation") return;
+    trackPreviewScroll();
     if (viewMode !== "split" || !scrollSyncEnabled || !scrollMaps.current) return;
-    if (scrollSource.current === "editor") return;
 
     scrollSource.current = "preview";
     cancelAnimationFrame(scrollReleaseRafRef.current);
     scrollReleaseRafRef.current = 0;
     scheduleSyncedScroll("preview");
-  }, [scheduleSyncedScroll, scrollSyncEnabled, viewMode]);
+  }, [scheduleSyncedScroll, scrollSyncEnabled, trackPreviewScroll, viewMode]);
 
   useEffect(() => cancelScheduledScrollSync, [cancelScheduledScrollSync]);
 
@@ -2749,6 +2805,36 @@ export function MainWindow({
                 </button>
 
                 <button
+                  type="button"
+                  role="switch"
+                  aria-checked={outlineOpen}
+                  aria-controls={outlineId}
+                  aria-label={outlineLabel}
+                  title={outlineLabel}
+                  onClick={toggleOutline}
+                  className={`w-7 h-7 flex items-center justify-center rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-bamboo transition-colors duration-150 motion-reduce:transition-none cursor-pointer ${
+                    outlineOpen
+                      ? "text-bamboo bg-bamboo-mist/40 hover:bg-bamboo-mist"
+                      : "text-ink-ghost hover:text-bamboo hover:bg-bamboo-mist/50"
+                  }`}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M10 4v16M6 8h1m-1 4h1m-1 4h1" />
+                  </svg>
+                </button>
+
+                <button
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={handleUndo}
                   disabled={!selectedId}
@@ -2870,7 +2956,7 @@ export function MainWindow({
               <SlidingButtonGroup
                 options={viewModeOptions}
                 value={viewMode}
-                onChange={setViewMode}
+                onChange={changeViewMode}
                 buttonClassName="px-3 py-1"
               />
             </div>
@@ -2927,133 +3013,133 @@ export function MainWindow({
               </div>
             </div>
 
-            <div
-              key={viewMode}
-              ref={splitContainerRef}
-              className="flex-1 flex min-h-0 animate-view-fade"
-            >
-              {!selectedId && !isLoading ? (
-                <div className="flex-1 flex items-center justify-center text-[13px] text-ink-ghost">
-                  {t("main.editor.emptyHint", { defaultValue: "选择或新建一篇笔记" })}
-                </div>
-              ) : (
-                <>
-                  {(viewMode === "edit" || viewMode === "split") && (
-                    <div
-                      className="flex flex-col min-h-0 shrink-0"
-                      style={{ width: viewMode === "split" ? `${splitRatio * 100}%` : "100%" }}
-                    >
-                      <div className="flex items-center gap-0.5 px-4 pt-2 pb-1 shrink-0">
-                        {toolbarButtons.map((button) => (
-                          <button
-                            key={button.label}
-                            title={button.title}
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => {
-                              if (contentRef.current) {
-                                applyFormat(
-                                  contentRef.current,
-                                  button.action,
-                                  t,
-                                  setContent,
-                                  markDirty,
-                                );
-                              }
-                            }}
-                            className={`w-6 h-6 flex items-center justify-center rounded text-[11px] text-ink-ghost hover:text-ink-faint hover:bg-paper-warm transition-all cursor-pointer ${button.style}`}
-                          >
-                            {button.label}
-                          </button>
-                        ))}
-                      </div>
-
-                      <div className="flex-1 overflow-hidden px-5 pb-4">
-                        <textarea
-                          ref={contentRef}
-                          data-tab-indent="true"
-                          value={content}
-                          onChange={(event) => {
-                            setContent(event.target.value);
-                            markDirty();
-                          }}
-                          onPaste={imagePasteHandler}
-                          onDrop={imageDropHandler}
-                          onDragOver={imageDragOverHandler}
-                          onScroll={handleEditorScroll}
-                          className="w-full h-full leading-[1.9] text-ink-soft font-body placeholder:text-ink-ghost/40"
-                          style={{
-                            fontSize: `${settingsConfig?.fontSize ?? 14}px`,
-                            tabSize: `var(--tab-indent-size, 2)`,
-                          }}
-                          placeholder={t("main.editor.contentPlaceholder", {
-                            defaultValue: "开始写作……",
-                          })}
-                          spellCheck={false}
-                          disabled={!selectedId}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {viewMode === "split" && (
-                    <div
-                      className={`w-1.5 shrink-0 cursor-col-resize group relative flex items-center justify-center ${isResizingSplit ? "bg-bamboo/30" : "hover:bg-bamboo/20"} transition-colors`}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        setIsResizingSplit(true);
-                      }}
-                    >
-                      <div
-                        className={`absolute inset-y-0 -left-1.5 -right-1.5 ${isResizingSplit ? "" : "group-hover:bg-bamboo/5"}`}
-                      />
-                      {/* 拖拽手柄指示器 */}
-                      <div className="relative z-10 flex flex-col gap-[3px] opacity-0 group-hover:opacity-100 transition-opacity">
-                        <div className="w-[3px] h-[3px] rounded-full bg-ink-ghost/60" />
-                        <div className="w-[3px] h-[3px] rounded-full bg-ink-ghost/60" />
-                        <div className="w-[3px] h-[3px] rounded-full bg-ink-ghost/60" />
-                      </div>
-                    </div>
-                  )}
-
-                  {(viewMode === "preview" || viewMode === "split") && (
-                    <div className="flex flex-col min-h-0 min-w-0 flex-1">
-                      {viewMode === "split" && (
-                        <div className="px-4 pt-2.5 pb-1 shrink-0">
-                          <span className="text-[10px] text-ink-ghost/60 font-mono tracking-widest uppercase">
-                            {t("main.editor.previewLabel", { defaultValue: "Preview" })}
-                          </span>
-                        </div>
-                      )}
-                      <div
-                        ref={previewScrollRef}
-                        onScroll={handlePreviewScroll}
-                        className={`flex-1 overflow-y-auto px-6 pb-6 ${
-                          viewMode === "preview" ? "pt-3" : "pt-1"
-                        }`}
-                      >
-                        <MarkdownPreview
-                          content={deferredContent}
-                          onContentChange={
-                            selectedId
-                              ? (nextContent) => {
-                                  // 仅拦截过期预览的写入，不切换整组复选框的 disabled 状态，
-                                  // 避免延迟预览追上正文之前出现闪烁和键盘焦点丢失。
-                                  if (contentValueRef.current !== deferredContent) return;
-                                  contentValueRef.current = nextContent;
-                                  setContent(nextContent);
-                                  markDirty();
-                                }
-                              : undefined
-                          }
-                          fontSize={settingsConfig?.fontSize ?? 14}
-                          renderHtml={settingsConfig?.renderHtmlMarkdown ?? false}
-                          imageBaseDir={imageBaseDir ?? undefined}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </>
+            <div className="flex-1 flex min-h-0 min-w-0">
+              <MarkdownOutline
+                id={outlineId}
+                label={outlineLabel}
+                open={outlineOpen && Boolean(selectedId)}
+                headings={outline.headings}
+                noteId={selectedId}
+                activeOffset={activeHeadingOffset}
+                onJump={jumpToHeading}
+              />
+              {viewMode === "edit" && outlineOpen && selectedId && (
+                <Suspense fallback={null}>
+                  <MarkdownSourceOutline
+                    content={deferredContent}
+                    renderHtml={settingsConfig?.renderHtmlMarkdown ?? false}
+                    onChange={receiveEditorOutline}
+                  />
+                </Suspense>
               )}
+              <div
+                key={viewMode}
+                ref={splitContainerRef}
+                className="flex-1 flex min-h-0 min-w-0 animate-view-fade"
+              >
+                {!selectedId && !isLoading ? (
+                  <div className="flex-1 flex items-center justify-center text-[13px] text-ink-ghost">
+                    {t("main.editor.emptyHint", { defaultValue: "选择或新建一篇笔记" })}
+                  </div>
+                ) : (
+                  <>
+                    {(viewMode === "edit" || viewMode === "split") && (
+                      <div
+                        className="flex flex-col min-h-0 shrink-0"
+                        style={{ width: viewMode === "split" ? `${splitRatio * 100}%` : "100%" }}
+                      >
+                        <div className="flex items-center gap-0.5 px-4 pt-2 pb-1 shrink-0">
+                          {toolbarButtons.map((button) => (
+                            <button
+                              key={button.label}
+                              title={button.title}
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => {
+                                if (contentRef.current) {
+                                  applyFormat(
+                                    contentRef.current,
+                                    button.action,
+                                    t,
+                                    setContent,
+                                    markDirty,
+                                  );
+                                }
+                              }}
+                              className={`w-6 h-6 flex items-center justify-center rounded text-[11px] text-ink-ghost hover:text-ink-faint hover:bg-paper-warm transition-all cursor-pointer ${button.style}`}
+                            >
+                              {button.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="flex-1 overflow-hidden px-5 pb-4">
+                          <textarea
+                            ref={contentRef}
+                            data-tab-indent="true"
+                            value={content}
+                            onChange={(event) => {
+                              setContent(event.target.value);
+                              markDirty();
+                              scheduleCaretSync();
+                            }}
+                            onSelect={scheduleCaretSync}
+                            onClick={scheduleCaretSync}
+                            onFocus={scheduleCaretSync}
+                            onPaste={imagePasteHandler}
+                            onDrop={imageDropHandler}
+                            onDragOver={imageDragOverHandler}
+                            onScroll={handleEditorScroll}
+                            className="w-full h-full leading-[1.9] text-ink-soft font-body placeholder:text-ink-ghost/40"
+                            style={{
+                              fontSize: `${settingsConfig?.fontSize ?? 14}px`,
+                              tabSize: `var(--tab-indent-size, 2)`,
+                            }}
+                            placeholder={t("main.editor.contentPlaceholder", {
+                              defaultValue: "开始写作……",
+                            })}
+                            spellCheck={false}
+                            disabled={!selectedId}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {viewMode === "split" && (
+                      <div
+                        className={`w-1.5 shrink-0 cursor-col-resize group relative flex items-center justify-center ${isResizingSplit ? "bg-bamboo/30" : "hover:bg-bamboo/20"} transition-colors`}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setIsResizingSplit(true);
+                        }}
+                      >
+                        <div
+                          className={`absolute inset-y-0 -left-1.5 -right-1.5 ${isResizingSplit ? "" : "group-hover:bg-bamboo/5"}`}
+                        />
+                        {/* 拖拽手柄指示器 */}
+                        <div className="relative z-10 flex flex-col gap-[3px] opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="w-[3px] h-[3px] rounded-full bg-ink-ghost/60" />
+                          <div className="w-[3px] h-[3px] rounded-full bg-ink-ghost/60" />
+                          <div className="w-[3px] h-[3px] rounded-full bg-ink-ghost/60" />
+                        </div>
+                      </div>
+                    )}
+
+                    {(viewMode === "preview" || viewMode === "split") && (
+                      <MarkdownPreviewPane
+                        split={viewMode === "split"}
+                        scrollRef={previewScrollRef}
+                        onScroll={handlePreviewScroll}
+                        content={deferredContent}
+                        onContentChange={selectedId ? handlePreviewContentChange : undefined}
+                        fontSize={settingsConfig?.fontSize ?? 14}
+                        renderHtml={settingsConfig?.renderHtmlMarkdown ?? false}
+                        imageBaseDir={imageBaseDir ?? undefined}
+                        onStructureChange={receivePreviewStructure}
+                      />
+                    )}
+                  </>
+                )}
+              </div>
             </div>
 
             <div className="flex items-center justify-between px-4 h-7 border-t border-paper-deep/20 bg-paper/30 shrink-0">
