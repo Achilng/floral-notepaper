@@ -21,6 +21,8 @@ import { DEFAULT_TILE_COLOR, normalizeTileColor } from "../features/settings/til
 import { applyTheme, watchSystemTheme } from "../features/settings/theme";
 import { LOCALE_OPTIONS } from "../locales/locale-whitelist";
 import { SlidingButtonGroup } from "./SlidingButtonGroup";
+import { AiConfigSection } from "./AiConfigSection";
+import { AiHistorySection } from "./AiHistorySection";
 
 const HARMONY_FONT_LICENSE_URL = new URL("../assets/fonts/LICENSE_Fonts", import.meta.url).href;
 
@@ -161,6 +163,10 @@ export function SettingsPanel({ config, onChange, onMigrateDataDir, onClose }: S
             onChange={(value) => setConfigValue("locale", value)}
           />
         </section>
+
+        <AiConfigSection />
+
+        <AiHistorySection />
 
         <section className="space-y-2">
           <ToggleRow
