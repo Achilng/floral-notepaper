@@ -50,6 +50,11 @@ import {
   emitTileWindowUnpinned,
   tileSurfaceModeUnpinNoteId,
 } from "../features/windows/tileWindowEvents";
+import {
+  isTileControlTarget,
+  resolveTileCopyText,
+  shouldStartTileWindowDrag,
+} from "../features/windows/tileInteraction";
 import { NotepadOpenPanel } from "./NotepadOpenPanel";
 import { Tile } from "./Tile";
 
@@ -89,13 +94,6 @@ const surfaceResizeHandles: Array<{
     className: "bottom-0 right-0 cursor-nwse-resize",
   },
 ];
-
-function isTileControlDoubleClickTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    Boolean(target.closest('button,input,textarea,select,a,[data-surface-resize-handle="true"]'))
-  );
-}
 
 const TILE_DRAG_START_THRESHOLD_PX = 5;
 
@@ -548,7 +546,7 @@ export function NotePad({
       if (
         !shouldEnterPadFromTileOnDoubleClick(
           tileDoubleClickToEdit,
-          isTileControlDoubleClickTarget(event.target),
+          isTileControlTarget(event.target),
         )
       ) {
         return;
@@ -631,7 +629,8 @@ export function NotePad({
       if (!clipboard?.writeText) {
         throw new Error(t("notepad.error.copyUnsupported", { defaultValue: "当前环境不支持复制" }));
       }
-      await clipboard.writeText(content);
+      const selectedText = typeof window !== "undefined" ? window.getSelection()?.toString() : "";
+      await clipboard.writeText(resolveTileCopyText(content, selectedText));
       // 复制不能清除磁贴勾选产生的未保存状态，否则自动保存会被取消。
       setStatus((current) =>
         current === "dirty" || current === "saveFailed" ? current : "copied",
@@ -691,18 +690,26 @@ export function NotePad({
   }, [handleSave, hasDraftContent, mode, noteSurfaceAutoSave, status]);
 
   const handleDrag = (event: MouseEvent<HTMLElement>) => {
-    const target = event.target as HTMLElement;
-    if (target.closest("button,input,textarea")) return;
+    if (surfaceMode === "tile") {
+      if (!shouldStartTileWindowDrag(event.target, event.button)) return;
 
-    if (surfaceMode === "tile" && tileDoubleClickToEdit) {
-      if (event.button !== 0 || event.detail > 1) return;
-      clearPendingTileDrag();
-      tileDragIntentRef.current = {
-        x: event.screenX,
-        y: event.screenY,
-      };
+      if (tileDoubleClickToEdit) {
+        if (event.detail > 1) return;
+        clearPendingTileDrag();
+        tileDragIntentRef.current = {
+          x: event.screenX,
+          y: event.screenY,
+        };
+        return;
+      }
+
+      void startCurrentWindowDrag().catch(() => undefined);
       return;
     }
+
+    if (event.button !== 0) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("button,input,textarea")) return;
 
     void startCurrentWindowDrag().catch(() => undefined);
   };
