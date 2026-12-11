@@ -203,17 +203,26 @@ const staticComponents: Components = {
   strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
   em: ({ children }) => <em className="italic text-bamboo-light">{children}</em>,
   blockquote: Blockquote,
-  ul: ({ children }) => (
-    <ul className="ml-4 text-ink-soft leading-[1.9] list-disc list-outside marker:text-bamboo/40">
-      {children}
-    </ul>
-  ),
+  ul: ({ className, children }) => {
+    const isTaskList = Boolean(className?.includes("contains-task-list"));
+    return (
+      <ul
+        className={
+          isTaskList
+            ? "contains-task-list text-ink-soft leading-[1.9] list-none pl-0"
+            : "ml-4 text-ink-soft leading-[1.9] list-disc list-outside marker:text-bamboo/40"
+        }
+      >
+        {children}
+      </ul>
+    );
+  },
   ol: ({ children }) => (
     <ol className="ml-4 text-ink-soft leading-[1.9] list-decimal list-outside marker:text-bamboo/50 marker:font-mono marker:text-[0.85em]">
       {children}
     </ol>
   ),
-  li: ({ children }) => <li className="text-ink-soft leading-[1.9]">{children}</li>,
+  li: ListItem,
   hr: () => (
     <hr className="my-6 border-none h-px bg-gradient-to-r from-transparent via-paper-deep to-transparent" />
   ),
@@ -283,6 +292,97 @@ const staticComponents: Components = {
   input: TaskCheckbox,
 };
 
+function TaskCopyButton({ text }: { text: string }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.stopPropagation();
+      void navigator.clipboard?.writeText(text).then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1200);
+      });
+    },
+    [text],
+  );
+
+  const label = copied
+    ? t("markdown.copied", { defaultValue: "已复制" })
+    : t("markdown.copyTask", { defaultValue: "复制任务内容" });
+
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onMouseDown={(event) => event.stopPropagation()}
+      onClick={handleCopy}
+      className={`task-copy-btn absolute right-0 top-[0.28em] w-5 h-5 flex items-center justify-center rounded transition-all cursor-pointer ${
+        copied
+          ? "text-bamboo opacity-100"
+          : "text-ink-ghost/80 hover:text-bamboo hover:bg-paper-warm/70"
+      }`}
+    >
+      {copied ? (
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      ) : (
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+      )}
+    </button>
+  );
+}
+
+function ListItem({
+  className,
+  children,
+  node,
+}: React.LiHTMLAttributes<HTMLLIElement> & ExtraProps) {
+  const isTaskItem = Boolean(className?.includes("task-list-item"));
+  if (!isTaskItem) {
+    return <li className="text-ink-soft leading-[1.9]">{children}</li>;
+  }
+
+  const checkedProp = node?.properties?.dataTaskChecked ?? node?.properties?.["data-task-checked"];
+  const taskTextProp = node?.properties?.dataTaskText ?? node?.properties?.["data-task-text"];
+  const taskText = typeof taskTextProp === "string" ? taskTextProp : "";
+
+  return (
+    <li
+      className={`task-list-item relative text-ink-soft leading-[1.9] ${taskText ? "pr-6" : ""}`}
+      data-task-checked={checkedProp === "true" ? "true" : "false"}
+    >
+      {children}
+      {taskText && <TaskCopyButton text={taskText} />}
+    </li>
+  );
+}
+
 function TaskCheckbox({
   node,
   checked,
@@ -297,10 +397,11 @@ function TaskCheckbox({
       checked={checked ?? false}
       disabled={!interactive}
       aria-label={props["aria-label"] ?? node?.properties.dataTaskLabel?.toString()}
+      onMouseDown={(event) => event.stopPropagation()}
       onChange={(event) => {
         if (typeof offset === "number") onToggle?.(offset, event.target.checked);
       }}
-      className="mr-1.5 accent-bamboo"
+      className="task-list-checkbox mr-2 accent-bamboo align-middle"
     />
   );
 }

@@ -8,12 +8,13 @@ import {
   Suspense,
   lazy,
 } from "react";
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { exportMarkdownNote, importMarkdownNote } from "../features/importExport/api";
+import { applyTaskListFormat, handleListEnterKeyDown } from "../features/editor/listContinuation";
 import { MarkdownPreviewLazy as MarkdownPreview } from "../features/markdown/MarkdownPreviewLazy";
 import { showToast } from "./Toast";
 import {
@@ -128,6 +129,7 @@ type FormatAction =
   | "hr"
   | "ul"
   | "ol"
+  | "task"
   | "code"
   | "quote"
   | "inlineMath"
@@ -238,6 +240,11 @@ function applyFormat(
         cursorStart = start + 3;
         cursorEnd = cursorStart + (selected || fallback).length;
       }
+      break;
+    }
+    case "task": {
+      const fallback = translate("main.formatSample.taskItem", { defaultValue: "待办事项" });
+      ({ result, cursorStart, cursorEnd } = applyTaskListFormat(value, start, end, fallback));
       break;
     }
     case "code": {
@@ -480,7 +487,7 @@ export function MainWindow({
     [t],
   );
   const toolbarButtons = useMemo<
-    { label: string; title: string; style: string; action: FormatAction }[]
+    { label: string; icon?: ReactNode; title: string; style: string; action: FormatAction }[]
   >(
     () => [
       {
@@ -518,6 +525,28 @@ export function MainWindow({
         title: t("main.toolbar.ol", { defaultValue: "有序列表" }),
         style: "font-mono text-[9px]",
         action: "ol",
+      },
+      {
+        label: "☐",
+        icon: (
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="2.25" y="2.25" width="11.5" height="11.5" rx="2.25" />
+            <path d="M5.25 8.25 7.2 10.1 10.9 6.1" />
+          </svg>
+        ),
+        title: t("main.toolbar.task", { defaultValue: "任务列表" }),
+        style: "",
+        action: "task",
       },
       {
         label: "<>",
@@ -2946,8 +2975,9 @@ export function MainWindow({
                       <div className="flex items-center gap-0.5 px-4 pt-2 pb-1 shrink-0">
                         {toolbarButtons.map((button) => (
                           <button
-                            key={button.label}
+                            key={button.action}
                             title={button.title}
+                            aria-label={button.title}
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => {
                               if (contentRef.current) {
@@ -2962,7 +2992,7 @@ export function MainWindow({
                             }}
                             className={`w-6 h-6 flex items-center justify-center rounded text-[11px] text-ink-ghost hover:text-ink-faint hover:bg-paper-warm transition-all cursor-pointer ${button.style}`}
                           >
-                            {button.label}
+                            {button.icon ?? button.label}
                           </button>
                         ))}
                       </div>
@@ -2975,6 +3005,12 @@ export function MainWindow({
                           onChange={(event) => {
                             setContent(event.target.value);
                             markDirty();
+                          }}
+                          onKeyDown={(event) => {
+                            handleListEnterKeyDown(event, contentRef.current, (next) => {
+                              setContent(next);
+                              markDirty();
+                            });
                           }}
                           onPaste={imagePasteHandler}
                           onDrop={imageDropHandler}
