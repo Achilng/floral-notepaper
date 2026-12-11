@@ -228,7 +228,10 @@ export function ContextMenuProvider({ children }: { children: React.ReactNode })
             maxWidth: `calc(100vw - ${POPUP_VIEWPORT_MARGIN * 2}px)`,
             maxHeight: `calc(100vh - ${POPUP_VIEWPORT_MARGIN * 2}px)`,
           }}
-          onMouseDown={(event) => event.stopPropagation()}
+          onMouseDown={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
         >
           {items.map((item, index) =>
             "separator" in item ? (
