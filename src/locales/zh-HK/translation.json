@@ -59,6 +59,7 @@
   "markdown": {
     "copied": "已複製",
     "copy": "複製",
+    "copyTask": "複製任務內容",
     "emptyHint": "預覽區會顯示目前筆記內容",
     "alert": {
       "note": "備註",
@@ -106,7 +107,8 @@
       "headingText": "標題",
       "italicText": "斜體文字",
       "listItem": "清單項目",
-      "quoteText": "引用文字"
+      "quoteText": "引用文字",
+      "taskItem": "待辦事項"
     },
     "search": {
       "empty": "還沒有筆記",
@@ -146,6 +148,7 @@
       "italic": "斜體",
       "ol": "有序清單",
       "quote": "引用",
+      "task": "任務清單",
       "ul": "無序清單"
     },
     "window": {
