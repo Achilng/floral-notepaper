@@ -755,3 +755,182 @@ input::placeholder {
 :root[data-theme="dark"] .markdown-alert-caution .markdown-alert-title {
   color: #e87462;
 }
+
+/* ---- WYSIWYG live editor (CodeMirror) ---- */
+.cm-live-editor {
+  height: 100%;
+}
+.cm-live-editor .cm-editor {
+  height: 100%;
+}
+/* 即时编辑器的滚动条（.cm-scroller）不单独设 scrollbar-width:thin —— 现代 WebKit 下它会渲染成另一种
+   原生滚动条、绕过全局 ::-webkit-scrollbar 样式。去掉后走全局样式，与其它区域一致。 */
+
+/* 即时模式「代码块自动换行」关闭：覆盖 lineWrapping 继承的 pre-wrap，让代码块不换行、
+   由 .cm-scroller(overflow:auto) 整条横向滚动；正文仍按 lineWrapping 换行。 */
+.cm-live-editor.code-nowrap .cm-md-code-block {
+  white-space: pre;
+}
+
+/* Rendered table widget */
+.cm-md-table-wrap {
+  /* Padding, not margin: CM6 measures a block widget's border box, so vertical margins were
+     missing from its height map (~19px per table) and released as a jump when the table
+     re-entered the viewport. */
+  padding: 0.6em 0;
+  overflow-x: auto;
+  cursor: text;
+}
+.cm-md-table {
+  border-collapse: collapse;
+  font-size: 0.93em;
+  border: 1px solid color-mix(in srgb, var(--color-paper-deep) 60%, transparent);
+}
+.cm-md-table th,
+.cm-md-table td {
+  border: 1px solid color-mix(in srgb, var(--color-paper-deep) 50%, transparent);
+  padding: 0.35em 0.7em;
+  text-align: left;
+}
+.cm-md-table th {
+  font-weight: 600;
+  color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-paper-warm) 60%, transparent);
+}
+.cm-md-table td {
+  color: var(--color-ink-soft);
+}
+/* 可编辑单元格按输入原样保留空白（格尾/连续空格直接显示）。默认的 white-space 折叠下，
+   WebKit 为保住格尾空格会改写为 U+00A0（nbsp），写进文件就是脏字节；pre-wrap 让普通空格
+   可见，WebKit 不再改写。只作用于可编辑格——只读表格与列宽计算不受影响。 */
+.cm-md-table th[contenteditable="true"],
+.cm-md-table td[contenteditable="true"] {
+  white-space: pre-wrap;
+}
+.cm-md-table-source {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+}
+
+/* Code-block line numbers (per-block, optional) */
+.cm-md-code-content {
+  position: relative;
+  padding-left: 3.2em !important;
+}
+.cm-md-code-content::before {
+  content: attr(data-ln);
+  position: absolute;
+  left: 0;
+  width: 2.2em;
+  text-align: right;
+  color: var(--color-ink-ghost);
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Inactive (cursor-outside) fenced code block rendered as one block-replace widget.
+   Mirrors the active per-line source render so swapping in/out is visually seamless;
+   its accurate estimatedHeight (see CodeBlockWidget) is what removes the click-jump. */
+.cm-md-code-block-widget {
+  position: relative;
+  margin: 0;
+  padding: 0.3em 1em;
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--color-paper-warm) 80%, transparent);
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  line-height: 1.9;
+  overflow: hidden;
+  cursor: text;
+}
+.cm-md-code-block-widget.code-nowrap {
+  overflow-x: auto;
+}
+.cm-md-code-widget-line {
+  display: flex;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cm-md-code-block-widget.code-nowrap .cm-md-code-widget-line {
+  white-space: pre;
+}
+.cm-md-code-widget-ln {
+  flex: 0 0 auto;
+  width: 2em;
+  margin-right: 1em;
+  text-align: right;
+  color: var(--color-ink-ghost);
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.cm-md-code-widget-code {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cm-md-code-block-widget.code-nowrap .cm-md-code-widget-code {
+  white-space: pre;
+}
+.cm-md-code-widget-fence {
+  color: var(--color-ink-ghost);
+}
+
+/* Code-block toolbar (language · copy · fold) anchored top-right of the block */
+.cm-md-code-block-first {
+  position: relative;
+}
+.cm-md-code-toolbar {
+  position: absolute;
+  top: 0.2em;
+  right: 0.5em;
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  z-index: 2;
+  user-select: none;
+}
+.cm-md-code-lang {
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  color: var(--color-ink-faint);
+  letter-spacing: 0.04em;
+}
+.cm-md-code-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  color: var(--color-ink-ghost);
+  cursor: pointer;
+  border-radius: 4px;
+  opacity: 0.65;
+  transition:
+    opacity 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease;
+}
+.cm-md-code-btn:hover {
+  opacity: 1;
+  color: var(--color-ink-soft);
+  background: color-mix(in srgb, var(--color-paper-deep) 55%, transparent);
+}
+.cm-md-code-btn.is-copied {
+  color: var(--color-bamboo);
+  opacity: 1;
+}
+.cm-md-fold-placeholder {
+  display: inline-block;
+  margin: 0 0.5em;
+  padding: 0 0.5em;
+  color: var(--color-ink-ghost);
+  cursor: pointer;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-paper-deep) 40%, transparent);
+}
+.cm-md-fold-placeholder:hover {
+  color: var(--color-ink-soft);
+}
