@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useCallback, useMemo } from "react";
 import type { InputHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
-import Markdown from "react-markdown";
+import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -15,6 +15,7 @@ import "katex/dist/katex.min.css";
 import remarkAlerts from "./remarkAlerts";
 import rehypeTaskLists from "./rehypeTaskLists";
 import { resolveMarkdownImageSrc } from "./imageSrc";
+import remarkImgHtml from "./remarkImgHtml";
 
 function CodeBlock({ children, language }: { children: React.ReactNode; language?: string }) {
   const { t } = useTranslation();
@@ -78,7 +79,31 @@ const TaskListContext = createContext<((offset: number, checked: boolean) => voi
   undefined,
 );
 
-const remarkPlugins = [remarkGfm, remarkMath, remarkAlerts];
+// remarkImgHtml（mdast 阶段）：把仅含单个 <img> 的原始 HTML 节点转成 image 节点，
+// 让 <img> 与 Markdown 图片走同一条渲染路径，并带过拖拽手柄写下的宽度。只在
+// renderHtml 关闭时转换；开启时 rehype-raw + sanitize 会完整保留标签的全部属性。
+const remarkPlugins = [
+  remarkGfm,
+  remarkMath,
+  remarkAlerts,
+  [remarkImgHtml, { convertHtml: true }],
+] as Parameters<typeof Markdown>[0]["remarkPlugins"];
+const remarkPluginsWithHtml = [
+  remarkGfm,
+  remarkMath,
+  remarkAlerts,
+  [remarkImgHtml, { convertHtml: false }],
+] as Parameters<typeof Markdown>[0]["remarkPlugins"];
+
+// react-markdown 默认的 urlTransform 会清空 http(s)/mailto 等以外的所有协议，
+// 连本应用需要加载的 img src（粘贴的 data: 图片、file:、Tauri 的 asset:）也会被清空。
+// 链接沿用默认策略；img src 只拦截可执行脚本的协议（<img> 本身不执行脚本）。
+const urlTransform = (url: string, key: string): string => {
+  if (key === "src") {
+    return /^\s*(javascript|vbscript):/i.test(url) ? "" : url;
+  }
+  return defaultUrlTransform(url);
+};
 const sanitizeSchema = {
   ...defaultSchema,
   tagNames: [...(defaultSchema.tagNames ?? []), "mark", "center", "font", "u", "abbr"],
@@ -347,7 +372,8 @@ export function MarkdownPreview({
       <div className="font-body markdown-selectable" style={{ fontSize: `${fontSize}px` }}>
         {content.trim() ? (
           <Markdown
-            remarkPlugins={remarkPlugins}
+            remarkPlugins={renderHtml ? remarkPluginsWithHtml : remarkPlugins}
+            urlTransform={urlTransform}
             rehypePlugins={renderHtml ? rehypePluginsWithHtml : rehypePluginsDefault}
             components={components}
           >
