@@ -12,9 +12,12 @@ import type { MouseEvent } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { exportMarkdownNote, importMarkdownNote } from "../features/importExport/api";
 import { MarkdownPreviewLazy as MarkdownPreview } from "../features/markdown/MarkdownPreviewLazy";
+import type { LiveEditorHandle } from "../features/markdown/LiveEditor";
+import { resolveMarkdownImageSrc } from "../features/markdown/imageSrc";
 import { showToast } from "./Toast";
 import {
   createScrollSyncMap,
@@ -66,7 +69,11 @@ import {
   updateNote,
 } from "../features/notes/api";
 import { cleanUnusedImages, saveImageFromPath } from "../features/images/api";
-import { useImagePaste, insertTextAtCursor } from "../features/images/useImagePaste";
+import {
+  useImagePaste,
+  useImageFileSaver,
+  insertTextAtCursor,
+} from "../features/images/useImagePaste";
 import { useImageBaseDir } from "../features/images/useImageBaseDir";
 import type { ExternalFile, Note, NoteMetadata } from "../features/notes/types";
 import {
@@ -107,6 +114,11 @@ const AboutPanel = lazy(() =>
 );
 const SettingsPanel = lazy(() =>
   import("./SettingsPanel").then((module) => ({ default: module.SettingsPanel })),
+);
+
+// 即时（所见即所得）编辑器体积大，只在进入即时视图时才加载
+const LiveEditor = lazy(() =>
+  import("../features/markdown/LiveEditor").then((m) => ({ default: m.LiveEditor })),
 );
 
 interface NoteMenuState {
@@ -422,6 +434,7 @@ export function MainWindow({
   const prevSelectedIdRef = useRef(selectedId);
   const externalFileMtimeRef = useRef<number>(0);
   const lastExternalSaveRef = useRef<number>(0);
+  const liveEditorRef = useRef<LiveEditorHandle>(null);
   const imageBaseDir = useImageBaseDir();
   const saveStateRef = useRef(saveState);
   const isMacOS = useMemo(() => {
@@ -457,6 +470,10 @@ export function MainWindow({
   const selectedExternalFile = useMemo(
     () => externalFiles.find((f) => f.id === selectedId) ?? null,
     [externalFiles, selectedId],
+  );
+  const resolveLiveImageSrc = useCallback(
+    (src: string) => resolveMarkdownImageSrc(src, imageBaseDir ?? undefined, convertFileSrc),
+    [imageBaseDir],
   );
   const updateStatusHydratedRef = useRef(false);
 
@@ -559,6 +576,10 @@ export function MainWindow({
       {
         value: "preview" as ViewMode,
         label: t("settings.defaultView.preview", { defaultValue: "预览" }),
+      },
+      {
+        value: "live" as ViewMode,
+        label: t("settings.defaultView.live", { defaultValue: "即时" }),
       },
     ],
     [t],
@@ -1146,12 +1167,17 @@ export function MainWindow({
       settleSaveState("saving");
       try {
         if (externalFile) {
-          await saveExternalFile(externalFile.filePath, contentSnapshot);
+          // 必须在写盘“之前”就打上时间戳：saveExternalFile 一旦落盘，磁盘 mtime 立刻变化，
+          // 而 mtime 轮询（外部改动检测）是独立的宏任务——若它在“已落盘但下面这行尚未执行”的
+          // 窗口里读到新 mtime，会把我们自己的写入误判成外部改动 → 回读整篇 → 即时模式光标被
+          // 重置。写盘耗时后再刷新一次覆盖全程。
           lastExternalSaveRef.current = Date.now();
+          await saveExternalFile(externalFile.filePath, contentSnapshot);
           const mtime = await getFileModifiedTime(externalFile.filePath);
           if (stillCurrent()) {
             externalFileMtimeRef.current = mtime;
           }
+          lastExternalSaveRef.current = Date.now();
           settleSaveState(contentValueRef.current === contentSnapshot ? "saved" : "dirty");
         } else {
           const category = notesRef.current.find((note) => note.id === id)?.category ?? "";
@@ -1631,6 +1657,16 @@ export function MainWindow({
     t,
   });
 
+  // Image paste/drop for the live (CodeMirror) editor — same save pipeline as the textarea,
+  // but insertion happens via the editor's dispatch (see LiveEditor.saveImageFiles).
+  const saveLiveImageFiles = useImageFileSaver({
+    noteId: selectedId,
+    onEnsureNoteSaved: ensureNoteSaved,
+    disabled: isExternal,
+    onError: showToast,
+    t,
+  });
+
   const handleCleanUnusedImages = async () => {
     if (!selectedId || isExternal) return;
     try {
@@ -1653,6 +1689,12 @@ export function MainWindow({
 
   const handleUndo = () => {
     if (!selectedId) return;
+    // Live mode has no textarea — route to CodeMirror's own history (its dispatch flows
+    // through onChange → setContent + markDirty, so no manual state sync needed here).
+    if (viewMode === "live") {
+      liveEditorRef.current?.undo();
+      return;
+    }
     const textarea = contentRef.current;
     if (runEditorCommand(textarea, "undo")) {
       setContent(textarea?.value ?? content);
@@ -1662,6 +1704,10 @@ export function MainWindow({
 
   const handleRedo = () => {
     if (!selectedId) return;
+    if (viewMode === "live") {
+      liveEditorRef.current?.redo();
+      return;
+    }
     const textarea = contentRef.current;
     if (runEditorCommand(textarea, "redo")) {
       setContent(textarea?.value ?? content);
@@ -3047,9 +3093,37 @@ export function MainWindow({
                           }
                           fontSize={settingsConfig?.fontSize ?? 14}
                           renderHtml={settingsConfig?.renderHtmlMarkdown ?? false}
+                          codeWrap={settingsConfig?.codeWrap ?? true}
                           imageBaseDir={imageBaseDir ?? undefined}
                         />
                       </div>
+                    </div>
+                  )}
+
+                  {viewMode === "live" && (
+                    <div className="flex flex-col min-h-0 min-w-0 flex-1 px-6 pt-3 pb-2">
+                      <Suspense fallback={null}>
+                        <LiveEditor
+                          ref={liveEditorRef}
+                          value={content}
+                          docKey={selectedId ?? undefined}
+                          onChange={(next) => {
+                            setContent(next);
+                            markDirty();
+                          }}
+                          fontSize={settingsConfig?.fontSize ?? 14}
+                          resolveImageSrc={resolveLiveImageSrc}
+                          saveImageFiles={isExternal ? undefined : saveLiveImageFiles}
+                          renderHtml={settingsConfig?.renderHtmlMarkdown ?? false}
+                          showCodeLineNumbers={settingsConfig?.codeBlockLineNumbers ?? false}
+                          showEditorLineNumbers={settingsConfig?.editorLineNumbers ?? false}
+                          activeHighlight={settingsConfig?.liveActiveHighlight ?? "off"}
+                          codeWrap={settingsConfig?.codeWrap ?? true}
+                          placeholder={t("main.editor.contentPlaceholder", {
+                            defaultValue: "开始写作……",
+                          })}
+                        />
+                      </Suspense>
                     </div>
                   )}
                 </>

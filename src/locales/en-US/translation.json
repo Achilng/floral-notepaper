@@ -31,7 +31,22 @@
       "copy": "Copy",
       "cut": "Cut",
       "paste": "Paste",
-      "selectAll": "Select All"
+      "selectAll": "Select All",
+      "insertTable": "Insert Table"
+    },
+    "table": {
+      "insertRowAbove": "Insert Row Above",
+      "insertRowBelow": "Insert Row Below",
+      "insertColLeft": "Insert Column Left",
+      "insertColRight": "Insert Column Right",
+      "deleteRow": "Delete Row",
+      "deleteCol": "Delete Column",
+      "align": "Alignment",
+      "alignLeft": "Align Left",
+      "alignCenter": "Align Center",
+      "alignRight": "Align Right",
+      "editSource": "Edit Source",
+      "deleteTable": "Delete Table"
     },
     "tile": {
       "close": "Unpin",
@@ -66,7 +81,10 @@
       "important": "Important",
       "warning": "Warning",
       "caution": "Caution"
-    }
+    },
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "codeCollapsed": "… collapsed, click to expand"
   },
   "main": {
     "category": {
@@ -210,9 +228,17 @@
     "autostart": "Launch on Startup",
     "closeTitle": "Close Settings",
     "closeToTray": "Close to Tray",
+    "activeHighlight": {
+      "block": "Block",
+      "blockLine": "Block+Line",
+      "label": "Highlight active line/block (Live)",
+      "line": "Line",
+      "off": "Off"
+    },
     "defaultView": {
       "edit": "Edit",
       "label": "Default view",
+      "live": "Live",
       "preview": "Preview",
       "split": "Split"
     },
@@ -269,6 +295,8 @@
     "tileSaveReturnsToPin": "Return to tile after saving",
     "renderHtmlMarkdown": "Render HTML tags in Markdown",
     "splitScrollSync": "Split view scroll sync",
+    "codeBlockLineNumbers": "Code block line numbers (Live)",
+    "editorLineNumbers": "Editor line-number gutter (Live)",
     "title": "Settings",
     "update": {
       "advanced": "Advanced",
@@ -437,7 +465,8 @@
         "contain": "Contain",
         "repeat": "Repeat"
       }
-    }
+    },
+    "codeWrap": "Code block wrapping"
   },
   "tile": {
     "empty": "Empty"
