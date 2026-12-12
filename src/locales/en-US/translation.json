@@ -31,7 +31,22 @@
       "copy": "Copy",
       "cut": "Cut",
       "paste": "Paste",
-      "selectAll": "Select All"
+      "selectAll": "Select All",
+      "insertTable": "Insert Table"
+    },
+    "table": {
+      "insertRowAbove": "Insert Row Above",
+      "insertRowBelow": "Insert Row Below",
+      "insertColLeft": "Insert Column Left",
+      "insertColRight": "Insert Column Right",
+      "deleteRow": "Delete Row",
+      "deleteCol": "Delete Column",
+      "align": "Alignment",
+      "alignLeft": "Align Left",
+      "alignCenter": "Align Center",
+      "alignRight": "Align Right",
+      "editSource": "Edit Source",
+      "deleteTable": "Delete Table"
     },
     "tile": {
       "close": "Unpin",

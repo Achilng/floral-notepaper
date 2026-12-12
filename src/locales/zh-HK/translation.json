@@ -31,7 +31,22 @@
       "copy": "複製",
       "cut": "剪下",
       "paste": "貼上",
-      "selectAll": "全選"
+      "selectAll": "全選",
+      "insertTable": "插入表格"
+    },
+    "table": {
+      "insertRowAbove": "在上方插入行",
+      "insertRowBelow": "在下方插入行",
+      "insertColLeft": "在左側插入列",
+      "insertColRight": "在右側插入列",
+      "deleteRow": "刪除本行",
+      "deleteCol": "刪除本列",
+      "align": "對齊",
+      "alignLeft": "左對齊",
+      "alignCenter": "置中",
+      "alignRight": "右對齊",
+      "editSource": "編輯原始碼",
+      "deleteTable": "刪除表格"
     },
     "tile": {
       "close": "取消釘屏",
