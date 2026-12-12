@@ -1,0 +1,112 @@
+diff --git a/node_modules/@codemirror/view/dist/index.js b/node_modules/@codemirror/view/dist/index.js
+index bda68ef..a624531 100644
+--- a/node_modules/@codemirror/view/dist/index.js
++++ b/node_modules/@codemirror/view/dist/index.js
+@@ -710,7 +710,10 @@ function restoreScrollStack(stack, vert = true) {
+ }
+ let preventScrollSupported = null;
+ // Safari 26 breaks preventScroll support
+-if (browser.safari && browser.safari_version >= 26)
++// PATCH(floral): Tauri's WKWebView UA has no "Version/x", so safari_version stays 0 and the
++// >= 26 check never fired there. Treat an unknown Safari version as affected — the fallback
++// (save + restore ancestor scroll positions around focus) is safe on every version.
++if (browser.safari && (browser.safari_version >= 26 || browser.safari_version == 0))
+     preventScrollSupported = false;
+ // Feature-detects support for .focus({preventScroll: true}), and uses
+ // a fallback kludge when not supported.
+@@ -3394,7 +3397,12 @@ class DocView {
+         return getComputedStyle(tile.dom).direction == "rtl" ? Direction.RTL : Direction.LTR;
+     }
+     measureTextSize() {
+-        let lineMeasure = this.tile.blockTiles(tile => {
++        // PATCH(floral): never sample a rendered line. CM6 picks the first short pure-ASCII line in
++        // the viewport, but our line decorations give headings / code / table-source lines their own
++        // font-size and line-height (a short English heading under the cursor qualifies), so the
++        // oracle flipped to that line's metrics and refresh() emptied the whole height map — the
++        // click-time catapult. The dummy below is a plain .cm-line, i.e. the body text metrics.
++        let lineMeasure = false && this.tile.blockTiles(tile => {
+             if (tile.isLine() && tile.children.length && tile.length <= 20) {
+                 let totalWidth = 0, textHeight;
+                 for (let child of tile.children) {
+@@ -5423,6 +5431,22 @@ const wrappingWhiteSpace = ["pre-wrap", "normal", "pre-line", "break-spaces"];
+ // Used to track, during updateHeight, if any actual heights changed
+ let heightChangeFlag = false;
+ function clearHeightChangeFlag() { heightChangeFlag = false; }
++function cjkIsWideChar(cp) {
++    return (cp >= 0x1100 && cp <= 0x115f) || (cp >= 0x2e80 && cp <= 0x303e) || (cp >= 0x3041 && cp <= 0x33ff) ||
++        (cp >= 0x3400 && cp <= 0x4dbf) || (cp >= 0x4e00 && cp <= 0x9fff) || (cp >= 0xa000 && cp <= 0xa4cf) ||
++        (cp >= 0xac00 && cp <= 0xd7a3) || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0xfe30 && cp <= 0xfe4f) ||
++        (cp >= 0xff00 && cp <= 0xff60) || (cp >= 0xffe0 && cp <= 0xffe6) || (cp >= 0x1f300 && cp <= 0x1faff) ||
++        (cp >= 0x20000 && cp <= 0x3fffd);
++}
++function cjkEffectiveCols(str) {
++    let cols = 0;
++    for (let i = 0; i < str.length;) {
++        let cp = str.codePointAt(i);
++        i += cp > 0xffff ? 2 : 1;
++        cols += cjkIsWideChar(cp) ? 2 : 1;
++    }
++    return cols;
++}
+ class HeightOracle {
+     constructor(lineWrapping) {
+         this.lineWrapping = lineWrapping;
+@@ -5435,14 +5459,16 @@ class HeightOracle {
+     }
+     heightForGap(from, to) {
+         let lines = this.doc.lineAt(to).number - this.doc.lineAt(from).number + 1;
+-        if (this.lineWrapping)
+-            lines += Math.max(0, Math.ceil(((to - from) - (lines * this.lineLength * 0.5)) / this.lineLength));
++        if (this.lineWrapping) {
++            let cols = cjkEffectiveCols(this.doc.sliceString(from, to));
++            lines += Math.max(0, Math.ceil((cols - (lines * this.lineLength * 0.5)) / this.lineLength));
++        }
+         return this.lineHeight * lines;
+     }
+-    heightForLine(length) {
++    heightForLine(length, cols = length) {
+         if (!this.lineWrapping)
+             return this.lineHeight;
+-        let lines = 1 + Math.max(0, Math.ceil((length - this.lineLength) / Math.max(1, this.lineLength - 5)));
++        let lines = 1 + Math.max(0, Math.ceil((cols - this.lineLength) / Math.max(1, this.lineLength - 5)));
+         return lines * this.lineHeight;
+     }
+     setDoc(doc) { this.doc = doc; return this; }
+@@ -5765,7 +5791,9 @@ class HeightMapText extends HeightMapBlock {
+         }
+         else if (force || this.outdated) {
+             this.spaceAbove = 0;
+-            this.setHeight(Math.max(this.widgetHeight, oracle.heightForLine(this.length - this.collapsed)) +
++            let visibleLen = this.length - this.collapsed;
++            let cols = oracle.lineWrapping ? cjkEffectiveCols(oracle.doc.sliceString(offset, offset + visibleLen)) : visibleLen;
++            this.setHeight(Math.max(this.widgetHeight, oracle.heightForLine(visibleLen, cols)) +
+                 this.breaks * oracle.lineHeight);
+         }
+         this.outdated = false;
+@@ -8286,6 +8314,15 @@ class EditorView {
+                     this.docView.updateSelection(true);
+                 if (!update.viewportChanged && this.measureRequests.length == 0) {
+                     if (this.viewState.editorHeight) {
++                        if (this.viewState.scrollTarget && this._noClickScroll) {
++                            // App-set guard (PATCH floral): a pointer click must never scroll
++                            // the viewport, so drop any scroll target pending while it is set.
++                            // (A plain text click carries no scrollIntoView; this catches other
++                            // paths. Height-anchor correction below is NOT suppressed any more —
++                            // it keeps the text still and the app's freeze follows it.)
++                            // Cleared on keydown, on an explicit app scroll, or after a timeout.
++                            this.viewState.scrollTarget = null;
++                        }
+                         if (this.viewState.scrollTarget) {
+                             this.docView.scrollIntoView(this.viewState.scrollTarget);
+                             this.viewState.scrollTarget = null;
+@@ -8307,6 +8344,10 @@ class EditorView {
+                                     scroll.scrollTop = scroll.scrollHeight;
+                                 else
+                                     scroll.scrollTop += diff;
++                                // PATCH(floral): tell the app's click scroll-freeze about this
++                                // legitimate correction so it pins the new position, not the old.
++                                if (this._onAnchorCorrect)
++                                    this._onAnchorCorrect(diff);
+                                 scrollAnchorHeight = -1;
+                                 continue;
+                             }
