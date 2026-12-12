@@ -81,7 +81,10 @@
       "important": "重要",
       "warning": "警告",
       "caution": "注意"
-    }
+    },
+    "expand": "展开",
+    "collapse": "折叠",
+    "codeCollapsed": "… 已折叠，点击展开"
   },
   "main": {
     "category": {

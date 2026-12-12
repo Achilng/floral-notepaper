@@ -3093,6 +3093,7 @@ export function MainWindow({
                           }
                           fontSize={settingsConfig?.fontSize ?? 14}
                           renderHtml={settingsConfig?.renderHtmlMarkdown ?? false}
+                          codeWrap={settingsConfig?.codeWrap ?? true}
                           imageBaseDir={imageBaseDir ?? undefined}
                         />
                       </div>

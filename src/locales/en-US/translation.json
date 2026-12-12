@@ -81,7 +81,10 @@
       "important": "Important",
       "warning": "Warning",
       "caution": "Caution"
-    }
+    },
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "codeCollapsed": "… collapsed, click to expand"
   },
   "main": {
     "category": {
