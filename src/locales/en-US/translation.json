@@ -210,9 +210,17 @@
     "autostart": "Launch on Startup",
     "closeTitle": "Close Settings",
     "closeToTray": "Close to Tray",
+    "activeHighlight": {
+      "block": "Block",
+      "blockLine": "Block+Line",
+      "label": "Highlight active line/block (Live)",
+      "line": "Line",
+      "off": "Off"
+    },
     "defaultView": {
       "edit": "Edit",
       "label": "Default view",
+      "live": "Live",
       "preview": "Preview",
       "split": "Split"
     },
@@ -269,6 +277,8 @@
     "tileSaveReturnsToPin": "Return to tile after saving",
     "renderHtmlMarkdown": "Render HTML tags in Markdown",
     "splitScrollSync": "Split view scroll sync",
+    "codeBlockLineNumbers": "Code block line numbers (Live)",
+    "editorLineNumbers": "Editor line-number gutter (Live)",
     "title": "Settings",
     "update": {
       "advanced": "Advanced",
@@ -437,7 +447,8 @@
         "contain": "Contain",
         "repeat": "Repeat"
       }
-    }
+    },
+    "codeWrap": "Code block wrapping"
   },
   "tile": {
     "empty": "Empty"
