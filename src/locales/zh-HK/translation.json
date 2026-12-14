@@ -66,6 +66,9 @@
       "important": "重要",
       "warning": "警告",
       "caution": "注意"
+    },
+    "countdown": {
+      "overdue": "已逾期 {{duration}}"
     }
   },
   "main": {

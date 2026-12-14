@@ -66,6 +66,9 @@
       "important": "Important",
       "warning": "Warning",
       "caution": "Caution"
+    },
+    "countdown": {
+      "overdue": "Overdue {{duration}}"
     }
   },
   "main": {
