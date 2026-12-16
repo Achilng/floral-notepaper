@@ -48,6 +48,22 @@ Most note-taking or sticky note apps out there are either bloated and steep to l
 
 - **Import & Export** — Import and export notes as `.md` files
 
+### Dynamic Markdown countdown
+
+Type `{{countdown:YYYY-MM-DD HH:mm}}` or the compact form `{{countdown:YYYYMMDD HHmm}}` in Markdown text to show a live countdown in preview. Both formats are interpreted in your computer's local timezone.
+
+```markdown
+Health presentation deadline:
+
+{{countdown:2026-12-20 23:59}}
+
+Photo assignment deadline (compact):
+
+{{countdown:20261221 0100}}
+```
+
+Before the deadline, the countdown shows total remaining hours (for example, `126h 42m`); once overdue, it shows the elapsed time with a minus sign (for example, `-02h 15m`), and right at the deadline it shows `0h 00m`. You can use it in paragraphs, lists, and tables, with multiple countdowns per note. It is only rendered in Markdown preview and Markdown tile mode; inline code and code blocks are left unchanged.
+
 ## Use Cases
 
 - Use it as an always-visible clipboard to stash and copy text on the fly
