@@ -83,6 +83,15 @@ describe("Countdown", () => {
     expect(container.querySelector('[role="timer"]')?.textContent).toBe("已逾期 00h 01m");
   });
 
+  test("supports compact deadline syntax in direct and Markdown rendering", async () => {
+    await renderCountdown("20261220 2359");
+    expect(timerTexts()).toEqual(["00h 01m"]);
+
+    await renderMarkdown("截止：{{countdown:20261220 2359}}");
+    expect(timerTexts()).toEqual(["00h 01m"]);
+    expect(container.textContent).not.toContain("{{countdown:");
+  });
+
   test("recomputes from Date.now after a visibility change instead of trusting elapsed timer ticks", async () => {
     await renderCountdown("2026-12-20 23:59");
     expect(timerTexts()).toEqual(["00h 01m"]);

@@ -5,7 +5,7 @@ import { parseCountdownTarget } from "./countdownTime";
 
 export const COUNTDOWN_TARGET_ATTRIBUTE = "data-countdown-target";
 
-const COUNTDOWN_MARKER_RE = /\{\{countdown:(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\}\}/g;
+const COUNTDOWN_MARKER_RE = /\{\{countdown:(\d{4}-\d{2}-\d{2} \d{2}:\d{2}|\d{8} \d{4})\}\}/g;
 
 /** Splits one Markdown text node into text and countdown markers, preserving the rest. */
 function splitCountdownText(value: string): Text[] | null {
@@ -38,8 +38,9 @@ function splitCountdownText(value: string): Text[] | null {
 }
 
 /**
- * Turns `{{countdown:YYYY-MM-DD HH:mm}}` occurrences in ordinary Markdown text nodes
- * into marker spans. Inline code and code blocks are not text nodes, so they stay intact.
+ * Turns `{{countdown:YYYY-MM-DD HH:mm}}` and `{{countdown:YYYYMMDD HHmm}}` occurrences in
+ * ordinary Markdown text nodes into marker spans. Inline code and code blocks are not text
+ * nodes, so they stay intact.
  */
 const remarkCountdown: Plugin<[], Root> = () => (tree) => {
   visit(tree, "text", (node, index, parent) => {

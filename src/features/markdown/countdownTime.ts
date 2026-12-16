@@ -5,15 +5,16 @@ export interface CountdownDisplay {
   minutes: number;
 }
 
-const COUNTDOWN_TARGET_RE = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/;
+const LEGACY_COUNTDOWN_TARGET_RE = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/;
+const COMPACT_COUNTDOWN_TARGET_RE = /^(\d{4})(\d{2})(\d{2}) (\d{2})(\d{2})$/;
 
 /**
- * Strictly parses the countdown target syntax `YYYY-MM-DD HH:mm`.
+ * Strictly parses either countdown target syntax `YYYY-MM-DD HH:mm` or `YYYYMMDD HHmm`.
  * The value is interpreted in the device local timezone, like a wall-clock date.
  * Returns null instead of letting Date normalize invalid dates such as February 30.
  */
 export function parseCountdownTarget(value: string): number | null {
-  const match = COUNTDOWN_TARGET_RE.exec(value);
+  const match = LEGACY_COUNTDOWN_TARGET_RE.exec(value) ?? COMPACT_COUNTDOWN_TARGET_RE.exec(value);
   if (!match) return null;
 
   const year = Number(match[1]);

@@ -15,6 +15,13 @@ describe("parseCountdownTarget", () => {
     expect(parseCountdownTarget("9999-12-31 23:59")).toBe(new Date(9999, 11, 31, 23, 59).getTime());
   });
 
+  test("parses compact YYYYMMDD HHmm in the local timezone", () => {
+    expect(parseCountdownTarget("20261220 2359")).toBe(new Date(2026, 11, 20, 23, 59).getTime());
+    expect(parseCountdownTarget("20261220 2359")).toBe(parseCountdownTarget("2026-12-20 23:59"));
+    expect(parseCountdownTarget("20280229 0805")).toBe(new Date(2028, 1, 29, 8, 5).getTime());
+    expect(parseCountdownTarget("99991231 2359")).toBe(new Date(9999, 11, 31, 23, 59).getTime());
+  });
+
   test.each([
     "",
     "2026-12-20",
@@ -28,6 +35,17 @@ describe("parseCountdownTarget", () => {
     " 2026-12-20 09:05",
     "2026-12-20 09:05 ",
     "{{countdown:2026-12-20 23:59}}",
+    "20261220",
+    "2359",
+    "20261220T2359",
+    "20261220 2359:00",
+    "20261220 23:59",
+    "2026-12-20 2359",
+    "20261220 959",
+    "20261220  0959",
+    " 20261220 0959",
+    "20261220 0959 ",
+    "{{countdown:20261220 2359}}",
   ])("rejects malformed value %j", (value) => {
     expect(parseCountdownTarget(value)).toBeNull();
   });
@@ -44,6 +62,16 @@ describe("parseCountdownTarget", () => {
     "2026-12-20 23:60",
     "2026-12-20 25:70",
     "2026-12-20 -1:00",
+    "20260230 2359",
+    "20250229 2359",
+    "20260431 1200",
+    "20260001 1200",
+    "20261301 1200",
+    "20261200 1200",
+    "20261232 1200",
+    "20261220 2400",
+    "20261220 2360",
+    "20261220 2570",
   ])("rejects impossible date/time %j without normalization", (value) => {
     expect(parseCountdownTarget(value)).toBeNull();
   });
