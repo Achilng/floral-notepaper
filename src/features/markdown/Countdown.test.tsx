@@ -75,12 +75,12 @@ describe("Countdown", () => {
 
     await tick(1000);
     const overdue = container.querySelector('[role="timer"]');
-    expect(overdue?.textContent).toBe("已逾期 00h 00m");
+    expect(overdue?.textContent).toBe("0h 00m");
     expect(overdue?.getAttribute("data-countdown-state")).toBe("overdue");
     expect(overdue?.className).toContain("markdown-countdown-overdue");
 
     await tick(60_000);
-    expect(container.querySelector('[role="timer"]')?.textContent).toBe("已逾期 00h 01m");
+    expect(container.querySelector('[role="timer"]')?.textContent).toBe("-00h 01m");
   });
 
   test("supports compact deadline syntax in direct and Markdown rendering", async () => {
@@ -97,12 +97,12 @@ describe("Countdown", () => {
     expect(timerTexts()).toEqual(["00h 01m"]);
 
     // Simulate waking from sleep: the clock jumped, but no interval callback ran.
-    vi.setSystemTime(new Date(2026, 11, 21, 1, 14, 0));
+    vi.setSystemTime(new Date(2026, 11, 21, 2, 14, 0));
     await act(async () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
 
-    expect(timerTexts()).toEqual(["已逾期 01h 15m"]);
+    expect(timerTexts()).toEqual(["-02h 15m"]);
   });
 
   test("re-renders with the new target when Markdown content changes", async () => {
@@ -127,7 +127,7 @@ describe("Countdown", () => {
     expect(vi.getTimerCount()).toBe(2);
 
     await tick(60_000);
-    expect(timerTexts()).toEqual(["已逾期 00h 00m", "01h 01m"]);
+    expect(timerTexts()).toEqual(["0h 00m", "01h 01m"]);
     expect(
       container.querySelectorAll('[role="timer"][data-countdown-state="overdue"]').length,
     ).toBe(1);

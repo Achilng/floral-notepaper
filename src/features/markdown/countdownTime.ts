@@ -59,7 +59,13 @@ export function getCountdownDisplay(targetMs: number, nowMs: number): CountdownD
   return { overdue, totalMinutes, hours, minutes };
 }
 
-/** Formats a duration as total hours (at least two digits) and two-digit minutes. */
+/**
+ * Formats a duration as total hours (at least two digits) and two-digit minutes.
+ * Overdue durations use a leading minus sign, while zero stays unsigned as `0h 00m`.
+ */
 export function formatCountdownDuration(display: CountdownDisplay): string {
-  return `${String(display.hours).padStart(2, "0")}h ${String(display.minutes).padStart(2, "0")}m`;
+  if (display.totalMinutes === 0) return "0h 00m";
+
+  const duration = `${String(display.hours).padStart(2, "0")}h ${String(display.minutes).padStart(2, "0")}m`;
+  return display.overdue ? `-${duration}` : duration;
 }

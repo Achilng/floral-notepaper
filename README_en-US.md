@@ -62,7 +62,7 @@ Photo assignment deadline (compact):
 {{countdown:20261221 0100}}
 ```
 
-Before the deadline, the countdown shows total remaining hours (for example, `126h 42m`); once it passes, it becomes `Overdue 02h 15m`. You can use it in paragraphs, lists, and tables, with multiple countdowns per note. It is only rendered in Markdown preview and Markdown tile mode; inline code and code blocks are left unchanged.
+Before the deadline, the countdown shows total remaining hours (for example, `126h 42m`); once overdue, it shows the elapsed time with a minus sign (for example, `-02h 15m`), and right at the deadline it shows `0h 00m`. You can use it in paragraphs, lists, and tables, with multiple countdowns per note. It is only rendered in Markdown preview and Markdown tile mode; inline code and code blocks are left unchanged.
 
 ## Use Cases
 

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 import {
   formatCountdownDuration,
   getCountdownDisplay,
@@ -19,7 +18,6 @@ export interface CountdownProps {
  * a decremented counter, so timer jitter and suspension always converge to the correct value.
  */
 export function Countdown({ target, fallback }: CountdownProps) {
-  const { t } = useTranslation();
   const targetMs = parseCountdownTarget(target);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -42,8 +40,7 @@ export function Countdown({ target, fallback }: CountdownProps) {
   }
 
   const display = getCountdownDisplay(targetMs, nowMs);
-  const duration = formatCountdownDuration(display);
-  const text = display.overdue ? t("markdown.countdown.overdue", { duration }) : duration;
+  const text = formatCountdownDuration(display);
 
   return (
     <span

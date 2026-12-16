@@ -83,6 +83,7 @@ describe("getCountdownDisplay", () => {
     [59, "00h 59m"],
     [26 * 60, "26h 00m"],
     [126 * 60, "126h 00m"],
+    [126 * 60 + 42, "126h 42m"],
     [100 * 60 + 7, "100h 07m"],
     [1, "00h 01m"],
   ])("formats %i remaining minutes as %s", (minutes, expected) => {
@@ -103,16 +104,19 @@ describe("getCountdownDisplay", () => {
   test("switches to overdue exactly at the target and rounds elapsed time down", () => {
     const atTarget = getCountdownDisplay(NOW, NOW);
     expect(atTarget).toEqual({ overdue: true, totalMinutes: 0, hours: 0, minutes: 0 });
-    expect(formatCountdownDuration(atTarget)).toBe("00h 00m");
+    expect(formatCountdownDuration(atTarget)).toBe("0h 00m");
 
     const overdue = getCountdownDisplay(NOW - (2 * 60 + 15) * MINUTE, NOW);
     expect(overdue).toEqual({ overdue: true, totalMinutes: 135, hours: 2, minutes: 15 });
-    expect(formatCountdownDuration(overdue)).toBe("02h 15m");
+    expect(formatCountdownDuration(overdue)).toBe("-02h 15m");
 
     expect(getCountdownDisplay(NOW - (2 * 60 + 15) * MINUTE - 59_999, NOW).totalMinutes).toBe(135);
     expect(getCountdownDisplay(NOW - (2 * 60 + 15) * MINUTE - 60_000, NOW).totalMinutes).toBe(136);
     expect(getCountdownDisplay(NOW - 1, NOW).totalMinutes).toBe(0);
     expect(getCountdownDisplay(NOW - 60_000, NOW).totalMinutes).toBe(1);
+    expect(formatCountdownDuration(getCountdownDisplay(NOW - 1, NOW))).toBe("0h 00m");
+    expect(formatCountdownDuration(getCountdownDisplay(NOW - 59_999, NOW))).toBe("0h 00m");
+    expect(formatCountdownDuration(getCountdownDisplay(NOW - 60_000, NOW))).toBe("-00h 01m");
   });
 
   test("handles a target far in the future without overflowing hour formatting", () => {
