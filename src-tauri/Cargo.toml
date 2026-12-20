@@ -24,6 +24,7 @@ tauri = { version = "2", features = ["protocol-asset", "tray-icon", "macos-priva
 tauri-plugin-cli = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
@@ -33,7 +34,6 @@ chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 tauri-plugin-clipboard-manager = "2"
 tokio = { version = "1", features = ["time"] }
-trash = "5"
 keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native"] }
 semver = "1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
@@ -42,6 +42,9 @@ dirs = "6"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
+trash = "5"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 webview2-com = "0.38"

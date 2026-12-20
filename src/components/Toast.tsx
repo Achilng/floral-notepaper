@@ -57,7 +57,7 @@ function ToastEntry({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numb
 
   useEffect(() => {
     timerRef.current = setTimeout(dismiss, AUTO_DISMISS_MS);
-    return () => clearTimeout(timerRef.current);
+    return () => { if (timerRef.current !== undefined) clearTimeout(timerRef.current); };
   }, [dismiss]);
 
   const type = item.type ?? "error";
