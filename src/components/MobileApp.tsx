@@ -438,7 +438,10 @@ function ListScreen({
 
   return (
     <>
-      <header className="flex items-center justify-between px-4 h-12 shrink-0 border-b border-paper-deep/40 bg-paper/80" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
+      <header
+        className="flex items-center justify-between px-4 h-12 shrink-0 border-b border-paper-deep/40 bg-paper/80"
+        style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+      >
         <span className="text-[17px] font-serif font-medium text-ink tracking-wide">花笺</span>
         <div className="flex items-center gap-1">
           <button
@@ -565,7 +568,9 @@ function ListScreen({
                       <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
                     </svg>
                     <span className="text-[12px] text-bamboo/70 font-medium">{group.category}</span>
-                    <span className="text-[10px] text-bamboo/40 font-mono">{group.notes.length}</span>
+                    <span className="text-[10px] text-bamboo/40 font-mono">
+                      {group.notes.length}
+                    </span>
                   </div>
                 )}
                 {group.notes.map((note) => (
@@ -680,7 +685,10 @@ function EditorScreen({
 
   return (
     <>
-      <header className="flex items-center gap-2 px-2 h-12 shrink-0 border-b border-paper-deep/40 bg-paper/80" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
+      <header
+        className="flex items-center gap-2 px-2 h-12 shrink-0 border-b border-paper-deep/40 bg-paper/80"
+        style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+      >
         <button
           type="button"
           onClick={onBack}
@@ -778,9 +786,7 @@ function EditorScreen({
           type="button"
           onClick={() => onEditorModeChange("edit")}
           className={`px-4 py-1 rounded-full text-[12px] transition-all ${
-            editorMode === "edit"
-              ? "bg-bamboo text-cloud"
-              : "text-ink-faint active:bg-paper-warm"
+            editorMode === "edit" ? "bg-bamboo text-cloud" : "text-ink-faint active:bg-paper-warm"
           }`}
         >
           {t("settings.defaultView.edit", { defaultValue: "编辑" })}
