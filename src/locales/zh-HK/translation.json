@@ -31,7 +31,22 @@
       "copy": "複製",
       "cut": "剪下",
       "paste": "貼上",
-      "selectAll": "全選"
+      "selectAll": "全選",
+      "insertTable": "插入表格"
+    },
+    "table": {
+      "insertRowAbove": "在上方插入行",
+      "insertRowBelow": "在下方插入行",
+      "insertColLeft": "在左側插入列",
+      "insertColRight": "在右側插入列",
+      "deleteRow": "刪除本行",
+      "deleteCol": "刪除本列",
+      "align": "對齊",
+      "alignLeft": "左對齊",
+      "alignCenter": "置中",
+      "alignRight": "右對齊",
+      "editSource": "編輯原始碼",
+      "deleteTable": "刪除表格"
     },
     "tile": {
       "close": "取消釘屏",
@@ -66,7 +81,10 @@
       "important": "重要",
       "warning": "警告",
       "caution": "注意"
-    }
+    },
+    "expand": "展開",
+    "collapse": "摺疊",
+    "codeCollapsed": "… 已摺疊，點擊展開"
   },
   "main": {
     "category": {
@@ -210,9 +228,17 @@
     "autostart": "開機自啟",
     "closeTitle": "關閉設定",
     "closeToTray": "關閉至系統匣",
+    "activeHighlight": {
+      "block": "塊",
+      "blockLine": "塊+行",
+      "label": "即時模式高光當前行/塊",
+      "line": "行",
+      "off": "關"
+    },
     "defaultView": {
       "edit": "編輯",
       "label": "預設檢視",
+      "live": "即時",
       "preview": "預覽",
       "split": "分欄"
     },
@@ -269,6 +295,8 @@
     "tileSaveReturnsToPin": "儲存後回到磁貼",
     "renderHtmlMarkdown": "允許 HTML 標籤渲染",
     "splitScrollSync": "分欄同步捲動",
+    "codeBlockLineNumbers": "即時模式代碼塊行號",
+    "editorLineNumbers": "即時模式整篇行號欄",
     "title": "應用程式設定",
     "update": {
       "advanced": "進階",
@@ -418,7 +446,8 @@
         "contain": "完整",
         "repeat": "平鋪"
       }
-    }
+    },
+    "codeWrap": "程式碼區塊自動換行"
   },
   "tile": {
     "empty": "空"
