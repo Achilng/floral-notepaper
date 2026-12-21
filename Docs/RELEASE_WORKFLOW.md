@@ -38,7 +38,8 @@ flowchart TD
   M3 --> J
   H --> J
   I --> J
-  J --> K["创建或更新 Draft Release"]
+  J --> J2["生成全部发布附件的 SLSA Build L2 来源证明"]
+  J2 --> K["创建或更新 Draft Release"]
   K --> L["维护者人工核验并发布"]
 ```
 
@@ -246,7 +247,8 @@ pwsh -File scripts/build-windows-local.ps1 -Architectures x64 -SkipPnpmInstall
 | `build-linux`                               | 构建并强制收集恰好一个 DEB、RPM 和 AppImage                                                                                          |
 | `build-macos-x86_64`                        | 构建 Intel DMG                                                                                                                       |
 | `build-macos-aarch64`                       | 构建 Apple Silicon DMG                                                                                                               |
-| `publish-draft-release`                     | 聚合全部产物，生成 `SHA256SUMS.txt` 和 `BUILD-INFO.txt`，创建或更新 Draft Release                                                    |
+| `attest-release-artifacts`                  | 聚合全部产物，生成 `SHA256SUMS.txt` 和 `BUILD-INFO.txt`，为全部发布附件生成 GitHub Artifact Attestation（SLSA Build L2）             |
+| `publish-draft-release`                     | 下载已证明的完整产物集，创建或更新 Draft Release                                                                                     |
 
 发布构建统一使用固定的 Rust `1.96.1` 工具链，避免相同 Tag 在不同时间使用不同的 `stable` 编译器。
 
@@ -330,6 +332,8 @@ MSIX 公开证书是固定自签名证书，不含私钥。直接安装 GitHub R
 - `SHA256SUMS.txt`：全部发布文件的 SHA-256；
 - `BUILD-INFO.txt`：Tag、Commit SHA、GitHub Actions Run ID 和 Run Attempt。
 
+`attest-release-artifacts` 会对以上十一个平台产物以及 `SHA256SUMS.txt`、`BUILD-INFO.txt` 统一生成 SLSA v1.0 Build Level 2 构建来源证明，并将签名证明保存到 GitHub Artifact Attestations。后续 Draft Release 与 Rebuild 上传的均是这一份已证明的产物集，保证消费者验证的附件与实际发布内容一致。可使用 `gh attestation verify <文件> -R <owner>/<repo>` 验证任一附件的来源。
+
 ## MSIX 构建、签名与验证
 
 ### 打包
@@ -395,9 +399,10 @@ Workflow 不会：
 1. 十一个预期平台产物（含公开 MSIX 证书）全部存在；
 2. `SHA256SUMS.txt` 与实际附件一致；
 3. `BUILD-INFO.txt` 中的 Commit 是预期发布 Commit；
-4. Windows 文件的 Publisher 和签名状态正确；
-5. Release Note 内容及版本正确；
-6. 对应 PR Checks 和 Release Workflow 全部成功。
+4. 全部发布附件均能通过 `gh attestation verify` 校验；
+5. Windows 文件的 Publisher 和签名状态正确；
+6. Release Note 内容及版本正确；
+7. 对应 PR Checks 和 Release Workflow 全部成功。
 
 确认无误后再手动发布 Draft Release。
 
@@ -496,6 +501,7 @@ Store 发布的重试 = 对同一 Tag 重新手动触发并选择 `true`（Tag �
 - `publish-to-store` 与主 Release Workflow 相同，默认 `false`；仅显式选择 `true` 时才提交 Microsoft Store；
 - 要求该 Tag 存在、指向 `main` 历史，且对应 Release 已发布（不存在则失败）；
 - 重建全部 11 个产物（EXE/NSIS 使用 SignPath，MSIX 使用固定自签名证书，并执行相同安装测试链路）；
+- Rebuild 同样会先生成全部发布附件的 SLSA Build L2 来源证明，再上传与证明一致的产物；
 - 上传策略：同名资产覆盖（`--clobber`）、缺失资产新增、其他未知附件保留；
 - **不修改** Release 的标题、正文与 Notes；Microsoft Store 是否发布由 Rebuild 自己的 `publish-to-store` 开关决定；
 - 若 Tag 中 `package.json` 或 `src-tauri/Cargo.toml` 的版本与 Tag 不一致，Rebuild 会在 Runner 工作区生成临时修正版，并分发到所有源码构建与 NSIS 打包 Job；不会提交、推送或移动 Tag；
@@ -503,7 +509,7 @@ Store 发布的重试 = 对同一 Tag 重新手动触发并选择 `true`（Tag �
 - 历史 Tag 不需要包含当前发布链新增的校验/打包辅助文件。`validate-release` 会从本次 Rebuild Workflow 的 Commit 提取受控脚本和 `src-tauri/msix` 模板，与临时版本修正合并为 `rebuild-source-overlay`，再覆盖到各 Job 的 Tag 工作区；应用源码仍来自目标 Tag；
 - 产物版本号与原 Tag 一致，已安装用户不会收到重复更新提示；
 - `rebuild-release.yml` 只是 reusable workflow 调用壳；构建、签名和验证主链只在 `release.yml` 维护。
-- 调用壳显式传递 `SIGNPATH_API_TOKEN`、两个 `MSIX_SIGNING_CERTIFICATE_*` 和四个 `PARTNER_CENTER_*` Secrets，并将调用权限上限设为 `actions: read`、`contents: write`；不使用 `secrets: inherit`。
+- 调用壳显式传递 `SIGNPATH_API_TOKEN`、两个 `MSIX_SIGNING_CERTIFICATE_*` 和四个 `PARTNER_CENTER_*` Secrets，并将调用权限上限设为 `actions: read`、`attestations: write`、`contents: write`、`id-token: write`；不使用 `secrets: inherit`。
 - Rebuild 开始和上传前都会确认 Release 仍存在且不是 Draft；上传前还会重新验证 Tag 未移动。
 
 ## 维护要求
