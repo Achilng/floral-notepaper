@@ -20,9 +20,9 @@
     "@tauri-apps/plugin-dialog": "^2.7.0",
     "@tauri-apps/plugin-opener": "^2",
     "chroma-js": "^3.2.0",
-    "i18next": "^26.2.0",
+    "i18next": "^26.7.2",
     "indent-textarea": "^4.0.0",
-    "katex": "^0.16.47",
+    "katex": "^0.18.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-i18next": "^17.0.8",
@@ -45,12 +45,12 @@
     "@vitejs/plugin-react": "^6.0.2",
     "husky": "^9.1.7",
     "lint-staged": "^17.0.5",
-    "oxfmt": "^0.51.0",
+    "oxfmt": "^0.83.0",
     "oxlint": "^1.66.0",
     "tailwindcss": "^4.2.4",
     "typescript": "~5.8.3",
-    "vite": "^8.0.16",
-    "vitest": "^4.1.11"
+    "vite": "^8.4.5",
+    "vitest": "^4.1.12"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx,css,json,yml,yaml,html,md}": "oxfmt --no-error-on-unmatched-pattern",
