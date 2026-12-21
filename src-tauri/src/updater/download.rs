@@ -1,5 +1,5 @@
 use super::{
-    errors, manifest, platform, state,
+    errors, hex_lower, manifest, platform, state,
     types::{
         DownloadSourceUsed, UpdateDownloadProgressDto, UpdateDownloadResult, UpdateErrorDto,
         UpdateStateDto, UpdateStatus,
@@ -711,7 +711,7 @@ impl UpdateDownloadService {
             return Err(size_mismatch_error(plan.asset_size, downloaded_bytes));
         }
 
-        let actual_sha256 = format!("{:x}", hasher.finalize());
+        let actual_sha256 = hex_lower(hasher.finalize().as_slice());
         // MirrorChyan API does not provide asset SHA-256 checksums, so verification
         // is explicitly disabled for MirrorChyan-sourced downloads. When verification
         // is enabled and no expected hash exists, that is a hard error because
@@ -990,7 +990,7 @@ fn verify_existing_file(plan: &DownloadPlan) -> Result<Option<Option<String>>, A
         hasher.update(&buffer[..read]);
     }
 
-    let actual = format!("{:x}", hasher.finalize());
+    let actual = hex_lower(hasher.finalize().as_slice());
     // MirrorChyan API does not provide asset SHA-256 checksums, so verification
     // is explicitly disabled for MirrorChyan-sourced downloads. When verification
     // is enabled and no expected hash exists, that is a hard error because
@@ -1210,7 +1210,7 @@ mod tests {
     }
 
     fn test_plan(paths: &UpdatePaths, name: &str, bytes: &[u8], url: &str) -> DownloadPlan {
-        let hash = format!("{:x}", Sha256::digest(bytes));
+        let hash = hex_lower(Sha256::digest(bytes).as_slice());
         let version_dir = paths.downloads_dir().join("1.0.5");
         DownloadPlan {
             version: "1.0.5".into(),
@@ -1251,7 +1251,7 @@ mod tests {
             channel: UpdateChannel::Stable,
             asset_name: Some(asset_name.into()),
             asset_path: None,
-            asset_sha256: Some(format!("{:x}", Sha256::digest(body))),
+            asset_sha256: Some(hex_lower(Sha256::digest(body).as_slice())),
             asset_size: Some(body.len() as u64),
             asset_url: None,
             source: Some(DownloadSourceUsed::Github),
@@ -1374,7 +1374,7 @@ mod tests {
         let final_path = paths.downloads_dir().join("1.0.5").join(asset_name);
         fs::create_dir_all(final_path.parent().expect("download dir")).expect("create dir");
         fs::write(&final_path, body).expect("write asset");
-        let sha256 = format!("{:x}", Sha256::digest(body));
+        let sha256 = hex_lower(Sha256::digest(body).as_slice());
 
         let manifest_path = paths.root_dir().join("manifest.json");
         let manifest = format!(
@@ -1443,7 +1443,7 @@ mod tests {
         let paths = test_paths("download-github-plan-ignores-mirror-chyan-url");
         let asset_name = "asset.zip";
         let body = b"payload";
-        let sha256 = format!("{:x}", Sha256::digest(body));
+        let sha256 = hex_lower(Sha256::digest(body).as_slice());
         let manifest_path = paths.root_dir().join("manifest.json");
         let manifest = format!(
             r#"{{
@@ -1501,7 +1501,7 @@ mod tests {
         let paths = test_paths("download-mirror-chyan-fallback-github-existing");
         let asset_name = "asset.zip";
         let body = b"fallback payload";
-        let sha256 = format!("{:x}", Sha256::digest(body));
+        let sha256 = hex_lower(Sha256::digest(body).as_slice());
         let manifest_path = paths.root_dir().join("manifest.json");
         let manifest = format!(
             r#"{{

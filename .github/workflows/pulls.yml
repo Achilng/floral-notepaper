@@ -262,7 +262,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.detect-changes.outputs.checkout_ref || github.ref }}
@@ -273,7 +273,7 @@ jobs:
 
       - name: Setup pnpm and Node.js
         if: ${{ needs.detect-changes.outputs.frontend == 'true' }}
-        uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           runtime: node@24
           cache: true
@@ -296,7 +296,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.detect-changes.outputs.checkout_ref || github.ref }}
@@ -307,7 +307,7 @@ jobs:
 
       - name: Setup pnpm and Node.js
         if: ${{ needs.detect-changes.outputs.frontend == 'true' }}
-        uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           runtime: node@24
           cache: true
@@ -330,7 +330,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.detect-changes.outputs.checkout_ref || github.ref }}
@@ -341,7 +341,7 @@ jobs:
 
       - name: Setup pnpm and Node.js
         if: ${{ needs.detect-changes.outputs.frontend == 'true' }}
-        uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           runtime: node@24
           cache: true
@@ -364,7 +364,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.detect-changes.outputs.checkout_ref || github.ref }}
@@ -404,7 +404,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.detect-changes.outputs.checkout_ref || github.ref }}
@@ -444,7 +444,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.detect-changes.outputs.checkout_ref || github.ref }}
@@ -455,7 +455,7 @@ jobs:
 
       - name: Setup pnpm and Node.js
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
-        uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           runtime: node@24
           cache: true
@@ -508,7 +508,7 @@ jobs:
 
       - name: Upload Windows setup artifact
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: floral-notepaper_windows_x64-setup.exe
           path: release-assets/floral-notepaper_windows_x64-setup.exe
@@ -517,7 +517,7 @@ jobs:
 
       - name: Upload Windows portable artifact
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: floral-notepaper_windows_portable.exe
           path: release-assets/floral-notepaper_windows_portable.exe
@@ -536,7 +536,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.detect-changes.outputs.checkout_ref || github.ref }}
@@ -547,7 +547,7 @@ jobs:
 
       - name: Setup pnpm and Node.js
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
-        uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           runtime: node@24
           cache: true
@@ -629,7 +629,7 @@ jobs:
 
       - name: Upload macOS DMG artifact
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: floral-notepaper_macos_aarch64.dmg
           path: release-assets/floral-notepaper_macos_aarch64.dmg

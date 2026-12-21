@@ -38,6 +38,15 @@ use uuid::Uuid;
 
 pub const APP_ID: &str = "com.floral-notepaper.app";
 
+pub(super) fn hex_lower(bytes: &[u8]) -> String {
+    let mut hex = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        hex.push(char::from_digit((byte >> 4) as u32, 16).unwrap_or('0'));
+        hex.push(char::from_digit((byte & 0x0f) as u32, 16).unwrap_or('0'));
+    }
+    hex
+}
+
 pub(super) fn sha256_hex(path: &Path) -> Result<String, std::io::Error> {
     use sha2::{Digest, Sha256};
     use std::io::{BufReader, Read};
@@ -55,13 +64,7 @@ pub(super) fn sha256_hex(path: &Path) -> Result<String, std::io::Error> {
         digest.update(&buffer[..read]);
     }
 
-    let bytes = digest.finalize();
-    let mut hex = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        hex.push(char::from_digit((byte >> 4) as u32, 16).unwrap_or('0'));
-        hex.push(char::from_digit((byte & 0x0f) as u32, 16).unwrap_or('0'));
-    }
-    Ok(hex)
+    Ok(hex_lower(digest.finalize().as_slice()))
 }
 pub use scheduler::start_auto_check_scheduler;
 
@@ -600,7 +603,11 @@ mod tests {
     #[test]
     fn save_settings_preserves_last_auto_check_at_from_disk() {
         let paths = test_paths("updater-save-settings-preserves-auto-check-at");
-        let state = UpdaterState::with_paths(paths.clone());
+        let state = UpdaterState::with_paths_version_and_cdk_store(
+            paths.clone(),
+            version::CURRENT_APP_VERSION,
+            cdk_store::CdkStore::invalid_for_tests(),
+        );
         state.initialize().expect("initialize updater state");
         let saved_at = Utc::now();
         settings::save(

@@ -34,11 +34,11 @@ uuid = { version = "1", features = ["v4", "serde"] }
 tauri-plugin-clipboard-manager = "2.5.0"
 tokio = { version = "1", features = ["time"] }
 trash = "5"
-keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native"] }
+keyring = "4"
 semver = "1"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
-sha2 = "0.10"
-dirs = "6"
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"] }
+sha2 = "0.11"
+dirs = "7"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -46,7 +46,7 @@ libc = "0.2"
 [target.'cfg(target_os = "windows")'.dependencies]
 webview2-com = "0.39"
 windows-core = "0.62"
-windows-sys = { version = "0.59", features = [
+windows-sys = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_Storage_FileSystem",
   "Win32_Storage_Packaging_Appx",
