@@ -637,7 +637,7 @@ input::placeholder {
 :root[data-theme="dark"] .katex .mop {
   color: var(--color-ink-soft);
 }
-.katex .katex-html .newline {
+.katex .katex-html .katex-newline {
   height: 0.5em;
 }
 .katex .katex-error {

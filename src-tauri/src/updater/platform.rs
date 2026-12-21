@@ -57,7 +57,7 @@ impl PlatformInfo {
             return Err(errors::unsupported_platform());
         }
 
-        // When running via `npm run tauri dev` the binary sits inside
+        // When running via `pnpm tauri dev` the binary sits inside
         // target/debug/ (or target/debug/deps/) rather than inside an app
         // bundle, so `detect_install_kind` returns `Unknown`.  Allow the
         // check-update flow to proceed in this case so the feature can be

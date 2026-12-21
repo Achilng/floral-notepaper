@@ -151,12 +151,12 @@ git pull --ff-only origin main
 可以使用项目脚本同步版本：
 
 ```bash
-npm run version:sync -- 1.2.3
-npm install --package-lock-only --ignore-scripts
+pnpm version:sync 1.2.3
+pnpm install --lockfile-only --ignore-scripts
 cargo check --manifest-path src-tauri/Cargo.toml
 ```
 
-后两条命令用于同步 `package-lock.json` 和 `src-tauri/Cargo.lock`。执行后应检查 `package.json`、`package-lock.json`、Tauri 配置和 Cargo 文件的实际差异。
+后两条命令用于同步 `pnpm-lock.yaml` 和 `src-tauri/Cargo.lock`。执行后应检查 `package.json`、`pnpm-lock.yaml`、Tauri 配置和 Cargo 文件的实际差异。
 
 ### 3. 编写 Release Note
 
@@ -172,10 +172,10 @@ Docs/release-note/1.2.3.md
 
 ```bash
 cargo test --manifest-path src-tauri/Cargo.toml -p floral-notepaper --lib
-npm test
+pnpm test
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets
-npm run lint
-npm run fmt -- --check
+pnpm lint
+pnpm exec oxfmt --check
 cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 ```
 
@@ -209,16 +209,16 @@ Windows 开发机可使用 PowerShell 7 一次构建 EXE、NSIS、MSIX 和 MSIXU
 pwsh -File scripts/build-windows-local.ps1
 ```
 
-默认同时构建 x64 与 AArch64，产物写入 `local-build/windows`。如只需构建 x64，并且已经安装过与 `package-lock.json` 一致的依赖，可以运行：
+默认同时构建 x64 与 AArch64，产物写入 `local-build/windows`。如只需构建 x64，并且已经安装过与 `pnpm-lock.yaml` 一致的依赖，可以运行：
 
 ```powershell
-pwsh -File scripts/build-windows-local.ps1 -Architectures x64 -SkipNpmInstall
+pwsh -File scripts/build-windows-local.ps1 -Architectures x64 -SkipPnpmInstall
 ```
 
 本地构建环境需要：
 
 - PowerShell 7；
-- Node.js 与 npm；
+- Node.js 与 pnpm；
 - rustup；
 - Visual Studio 2022 C++ Build Tools（同时安装 x64 与 ARM64 MSVC 工具链）；
 - Windows 10/11 SDK（包含 MakeAppx 和 MakePri）。

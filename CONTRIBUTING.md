@@ -8,7 +8,8 @@
 
 ### 依赖
 
-- [Node.js](https://nodejs.org/) - 20.19+ 或 22.12+
+- [Node.js](https://nodejs.org/) - 22.12+、24 LTS 或 26+
+- [pnpm](https://pnpm.io/) - 12.30.1（由 `packageManager` 固定）
 - [Rust](https://www.rust-lang.org/tools/install) 工具链
 - 其他：
 
@@ -23,13 +24,13 @@
 ```bash
 git clone git@github.com:Achilng/floral-notepaper.git
 cd floral-notepaper
-npm install
+pnpm install
 
 # 启动开发版
-npm run tauri dev
+pnpm tauri dev
 
 # 构建正式版
-npm run tauri build
+pnpm tauri build
 ```
 
 ## 分支与提交规范
@@ -78,9 +79,9 @@ cargo clippy --all-targets -- -D warnings   # 静态检查
 cargo fmt --check                           # 格式检查
 
 # 前端
-npm test                                    # 单元测试
-npx oxlint                                  # 静态检查
-npx oxfmt --check                           # 格式检查
+pnpm test                                   # 单元测试
+pnpm lint                                   # 静态检查
+pnpm exec oxfmt --check                     # 格式检查
 ```
 
 ## Pull Request 流程
