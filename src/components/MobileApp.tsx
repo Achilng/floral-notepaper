@@ -27,7 +27,9 @@ import { useImageBaseDir } from "../features/images/useImageBaseDir";
 import { useImagePaste } from "../features/images/useImagePaste";
 import { getConfig } from "../features/settings/api";
 import { useContainerWidth } from "../features/platform/useContainerWidth";
+import { replaceAllMatches, replaceMatch, useTextSearch } from "../features/search/useTextSearch";
 import { showToast } from "./Toast";
+import { FindBar } from "./FindBar";
 
 type MobileView = "list" | "editor";
 type EditorMode = "edit" | "preview";
@@ -676,6 +678,46 @@ function EditorScreen({
   onDragOver,
 }: EditorScreenProps) {
   const { t } = useTranslation();
+  const find = useTextSearch(content, contentRef);
+  const [replacement, setReplacement] = useState("");
+
+  const handleReplace = () => {
+    const match = find.matches[find.currentIndex];
+    if (!match) return;
+    onContentChange(replaceMatch(content, match, replacement));
+  };
+
+  const handleReplaceAll = () => {
+    onContentChange(replaceAllMatches(content, find.query, replacement));
+    find.close();
+  };
+
+  const pendingCursorRef = useRef<number | null>(null);
+
+  const insertStrikethrough = () => {
+    const ta = contentRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart ?? 0;
+    const end = ta.selectionEnd ?? start;
+    const selected = content.slice(start, end);
+    const wrapped = `~~${selected}~~`;
+    onContentChange(content.slice(0, start) + wrapped + content.slice(end));
+    // 有选中文本 → 光标移到 wrapped 末尾；没选中 → 光标移到两个 ~~ 之间
+    pendingCursorRef.current = selected ? start + wrapped.length : start + 2;
+  };
+
+  // 插入删除线后，等 content 更新（React 渲染）再把光标落到目标位置
+  useEffect(() => {
+    const cursor = pendingCursorRef.current;
+    if (cursor == null) return;
+    pendingCursorRef.current = null;
+    const ta = contentRef.current;
+    if (ta) {
+      ta.focus();
+      ta.setSelectionRange(cursor, cursor);
+    }
+  }, [content]);
+
   const saveStateColor =
     saveState === "error"
       ? "text-red-400"
@@ -802,6 +844,55 @@ function EditorScreen({
         >
           {t("settings.defaultView.preview", { defaultValue: "预览" })}
         </button>
+        {editorMode === "edit" && (
+          <>
+            <button
+              type="button"
+              onClick={insertStrikethrough}
+              aria-label={t("main.toolbar.strikethrough", { defaultValue: "删除线" })}
+              className="ml-auto w-7 h-7 flex items-center justify-center rounded-full text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/60 transition-all"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M16 4H9a3 3 0 0 0-2.83 4" />
+                <path d="M14 12a4 4 0 0 1 0 8H6" />
+                <line x1="4" x2="20" y1="12" y2="12" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={find.toggle}
+              aria-label={t("find.open", { defaultValue: "查找" })}
+              className={`w-7 h-7 flex items-center justify-center rounded-full transition-all ${
+                find.isOpen
+                  ? "text-bamboo bg-bamboo-mist/60"
+                  : "text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/60"
+              }`}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.35-4.35" />
+              </svg>
+            </button>
+          </>
+        )}
       </div>
 
       {editorMode === "edit" ? (
@@ -821,6 +912,21 @@ function EditorScreen({
             className="w-full px-4 pt-3 pb-2 font-display font-medium text-ink placeholder:text-ink-ghost/60 tracking-wide shrink-0"
             style={{ fontSize: `${fontSize + 2}px` }}
           />
+          {find.isOpen && (
+            <FindBar
+              query={find.query}
+              matchCount={find.matchCount}
+              currentIndex={find.currentIndex}
+              replacement={replacement}
+              onQueryChange={find.setQuery}
+              onReplacementChange={setReplacement}
+              onFindPrev={find.findPrev}
+              onFindNext={find.findNext}
+              onReplace={handleReplace}
+              onReplaceAll={handleReplaceAll}
+              onClose={find.close}
+            />
+          )}
           <textarea
             ref={contentRef}
             data-tab-indent="true"
