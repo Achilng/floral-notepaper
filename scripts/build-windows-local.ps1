@@ -26,8 +26,8 @@
 .PARAMETER OutputDir
   Artifact directory, relative to the repository root unless absolute.
 
-.PARAMETER SkipNpmInstall
-  Skips npm ci. Use only when node_modules already matches package-lock.json.
+.PARAMETER SkipPnpmInstall
+  Skips pnpm install --frozen-lockfile. Use only when node_modules already matches pnpm-lock.yaml.
 
 .PARAMETER SkipNsisToolchainPreparation
   Skips scripts/prepare-nsis-toolchain.ps1 and lets Tauri locate/download NSIS.
@@ -42,7 +42,7 @@
 .EXAMPLE
   pwsh -File scripts/build-windows-local.ps1 `
     -Architectures x64 `
-    -SkipNpmInstall `
+    -SkipPnpmInstall `
     -OutputDir local-build/windows-x64
 
 #>
@@ -51,7 +51,7 @@ param(
   [ValidateSet('x64', 'aarch64')][string[]]$Architectures = @('x64', 'aarch64'),
   [string]$Version = '',
   [string]$OutputDir = 'local-build/windows',
-  [switch]$SkipNpmInstall,
+  [switch]$SkipPnpmInstall,
   [switch]$SkipNsisToolchainPreparation,
   [switch]$Clean
 )
@@ -130,7 +130,7 @@ foreach ($entry in @(
     @{ File = 'src-tauri/Cargo.toml'; Value = $cargoVersion }
   )) {
   if ($entry.Value -ne $Version) {
-    throw "Version mismatch in $($entry.File): expected $Version, got $($entry.Value). Run npm run version:sync first."
+    throw "Version mismatch in $($entry.File): expected $Version, got $($entry.Value). Run pnpm version:sync first."
   }
 }
 
@@ -160,9 +160,9 @@ if ($Clean -and (Test-Path -LiteralPath $outputRoot)) {
 }
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
 
-$npmCommand = Get-Command npm.cmd -ErrorAction SilentlyContinue
-if (-not $npmCommand) {
-  $npmCommand = Get-Command npm -ErrorAction Stop
+$pnpmCommand = Get-Command pnpm.cmd -ErrorAction SilentlyContinue
+if (-not $pnpmCommand) {
+  $pnpmCommand = Get-Command pnpm -ErrorAction Stop
 }
 $rustupCommand = Get-Command rustup.exe -ErrorAction SilentlyContinue
 if (-not $rustupCommand) {
@@ -173,12 +173,12 @@ Assert-WindowsSdkTool 'makepri.exe'
 
 Push-Location $repoRoot
 try {
-  if (-not $SkipNpmInstall) {
-    Invoke-NativeCommand 'Install npm dependencies' {
-      & $npmCommand.Source ci
+  if (-not $SkipPnpmInstall) {
+    Invoke-NativeCommand 'Install pnpm dependencies' {
+      & $pnpmCommand.Source install --frozen-lockfile
     }
   } elseif (-not (Test-Path -LiteralPath (Join-Path $repoRoot 'node_modules'))) {
-    throw 'node_modules does not exist; remove -SkipNpmInstall or run npm ci first.'
+    throw 'node_modules does not exist; remove -SkipPnpmInstall or run pnpm install --frozen-lockfile first.'
   }
 
   if (-not $SkipNsisToolchainPreparation) {
@@ -207,7 +207,7 @@ try {
     }
 
     Invoke-NativeCommand "Build unsigned Tauri EXE and NSIS ($architecture)" {
-      & $npmCommand.Source run tauri -- build `
+      & $pnpmCommand.Source tauri build `
         --target $rustTarget `
         --bundles nsis `
         --no-sign `

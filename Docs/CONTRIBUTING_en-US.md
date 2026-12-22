@@ -8,7 +8,8 @@ Thank you for your interest in Floral Notepaper! This guide will help you get st
 
 ### Dependencies
 
-- [Node.js](https://nodejs.org/) - 20.19+ or 22.12+
+- [Node.js](https://nodejs.org/) - 22.12+, 24 LTS, or 26+
+- [pnpm](https://pnpm.io/) - 12.30.1 (pinned by `packageManager`)
 - [Rust](https://www.rust-lang.org/tools/install) toolchain
 - Additional:
 
@@ -23,13 +24,13 @@ Thank you for your interest in Floral Notepaper! This guide will help you get st
 ```bash
 git clone git@github.com:Achilng/floral-notepaper.git
 cd floral-notepaper
-npm install
+pnpm install
 
 # Start development build
-npm run tauri dev
+pnpm tauri dev
 
 # Build for production
-npm run tauri build
+pnpm tauri build
 ```
 
 ## Branch & Commit Conventions
@@ -78,9 +79,9 @@ cargo clippy --all-targets -- -D warnings   # Lint
 cargo fmt --check                           # Format check
 
 # Frontend
-npm test                                    # Unit tests
-npx oxlint                                  # Lint
-npx oxfmt --check                           # Format check
+pnpm test                                   # Unit tests
+pnpm lint                                   # Lint
+pnpm exec oxfmt --check                     # Format check
 ```
 
 ## Pull Request Process
