@@ -1031,18 +1031,21 @@ function formatBytes(value: number | null | undefined) {
   return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+type InstallSuccessMessageKey =
+  | "settings.update.installValidated"
+  | "settings.update.installValidatedTest";
+
 function getInstallSuccessMessage(
   result: UpdateInstallResult,
-  t: ReturnType<typeof useTranslation>["t"],
+  t: (key: InstallSuccessMessageKey, options: { defaultValue: string }) => string,
 ): string {
-  const tr = t as (key: string, options?: Record<string, unknown>) => string;
   if (result.mode === "test") {
-    return tr("settings.update.installValidatedTest", {
+    return t("settings.update.installValidatedTest", {
       defaultValue: "安装 helper 已完成 test 模式校验",
     });
   }
 
-  return tr("settings.update.installValidated", {
+  return t("settings.update.installValidated", {
     defaultValue: "即将退出应用并安装更新，完成后会自动重新打开",
   });
 }

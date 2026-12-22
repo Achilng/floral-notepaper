@@ -16,29 +16,29 @@ name = "floral_notepaper_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "2.8.1", features = [] }
 serde_json = "1"
 
 [dependencies]
-tauri = { version = "2", features = ["protocol-asset", "tray-icon", "macos-private-api"] }
-tauri-plugin-cli = "2"
-tauri-plugin-opener = "2"
-tauri-plugin-dialog = "2"
+tauri = { version = "2.13.1", features = ["protocol-asset", "tray-icon", "macos-private-api"] }
+tauri-plugin-cli = "2.5.0"
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-dialog = "2.9.0"
 tauri-plugin-fs = "2"
-tauri-plugin-autostart = "2"
-tauri-plugin-global-shortcut = "2"
-tauri-plugin-single-instance = "2"
+tauri-plugin-autostart = "2.7.0"
+tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-single-instance = "2.5.5"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "serde"] }
-tauri-plugin-clipboard-manager = "2"
+tauri-plugin-clipboard-manager = "2.5.0"
 tokio = { version = "1", features = ["time"] }
-keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native"] }
+keyring = "4"
 semver = "1"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
-sha2 = "0.10"
-dirs = "6"
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"] }
+sha2 = "0.11"
+dirs = "7"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -47,9 +47,9 @@ libc = "0.2"
 trash = "5"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-webview2-com = "0.38"
-windows-core = "0.61"
-windows-sys = { version = "0.59", features = [
+webview2-com = "0.39"
+windows-core = "0.62"
+windows-sys = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_Storage_FileSystem",
   "Win32_Storage_Packaging_Appx",

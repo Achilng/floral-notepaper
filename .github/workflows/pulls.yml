@@ -99,8 +99,8 @@ jobs:
 
           const frontendFiles = new Set([
             "package.json",
-            "package-lock.json",
-            "npm-shrinkwrap.json",
+            "pnpm-lock.yaml",
+            "pnpm-workspace.yaml",
             "index.html",
             "vite.config.js",
             "vite.config.ts",
@@ -254,7 +254,7 @@ jobs:
           fi
 
   frontend-test:
-    name: npm test / Linux
+    name: pnpm test / Linux
     needs: detect-changes
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
@@ -262,32 +262,33 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.detect-changes.outputs.checkout_ref || github.ref }}
 
-      - name: Skip npm tests
+      - name: Skip pnpm tests
         if: ${{ needs.detect-changes.outputs.frontend != 'true' }}
-        run: echo "No frontend-side changes detected. npm test is skipped." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "No frontend-side changes detected. pnpm test is skipped." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Setup Node.js
+      - name: Setup pnpm and Node.js
         if: ${{ needs.detect-changes.outputs.frontend == 'true' }}
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
-          node-version: "24"
-          cache: npm
+          runtime: node@24
+          cache: true
+          install: false
 
       - name: Install dependencies
         if: ${{ needs.detect-changes.outputs.frontend == 'true' }}
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
-      - name: Run npm tests
+      - name: Run pnpm tests
         if: ${{ needs.detect-changes.outputs.frontend == 'true' }}
-        run: npm test
+        run: pnpm test
 
   frontend-lint:
-    name: npm run lint / Linux
+    name: pnpm lint / Linux
     needs: detect-changes
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
@@ -295,29 +296,30 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.detect-changes.outputs.checkout_ref || github.ref }}
 
-      - name: Skip npm lint
+      - name: Skip pnpm lint
         if: ${{ needs.detect-changes.outputs.frontend != 'true' }}
-        run: echo "No frontend-side changes detected. npm run lint is skipped." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "No frontend-side changes detected. pnpm lint is skipped." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Setup Node.js
+      - name: Setup pnpm and Node.js
         if: ${{ needs.detect-changes.outputs.frontend == 'true' }}
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
-          node-version: "24"
-          cache: npm
+          runtime: node@24
+          cache: true
+          install: false
 
       - name: Install dependencies
         if: ${{ needs.detect-changes.outputs.frontend == 'true' }}
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
-      - name: Run npm lint
+      - name: Run pnpm lint
         if: ${{ needs.detect-changes.outputs.frontend == 'true' }}
-        run: npm run lint
+        run: pnpm lint
 
   frontend-fmt:
     name: oxfmt --check / Linux
@@ -328,7 +330,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.detect-changes.outputs.checkout_ref || github.ref }}
@@ -337,20 +339,21 @@ jobs:
         if: ${{ needs.detect-changes.outputs.frontend != 'true' }}
         run: echo "No frontend-side changes detected. oxfmt --check is skipped." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Setup Node.js
+      - name: Setup pnpm and Node.js
         if: ${{ needs.detect-changes.outputs.frontend == 'true' }}
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
-          node-version: "24"
-          cache: npm
+          runtime: node@24
+          cache: true
+          install: false
 
       - name: Install dependencies
         if: ${{ needs.detect-changes.outputs.frontend == 'true' }}
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Run oxfmt --check
         if: ${{ needs.detect-changes.outputs.frontend == 'true' }}
-        run: npx oxfmt --check
+        run: pnpm exec oxfmt --check
 
   cargo-fmt:
     name: cargo fmt / Linux
@@ -361,7 +364,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.detect-changes.outputs.checkout_ref || github.ref }}
@@ -401,7 +404,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.detect-changes.outputs.checkout_ref || github.ref }}
@@ -441,7 +444,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.detect-changes.outputs.checkout_ref || github.ref }}
@@ -450,11 +453,13 @@ jobs:
         if: ${{ github.event_name == 'issue_comment' && needs.detect-changes.outputs.build != 'true' }}
         run: echo "No build-relevant changes detected. tauri build is skipped." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Setup Node.js
+      - name: Setup pnpm and Node.js
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
-          node-version: "24"
+          runtime: node@24
+          cache: true
+          install: false
 
       - name: Setup Rust
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
@@ -466,11 +471,11 @@ jobs:
 
       - name: Install dependencies
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Build Tauri app
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
-        run: npm run tauri build
+        run: pnpm tauri build
 
       - name: Collect Windows artifacts
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
@@ -503,7 +508,7 @@ jobs:
 
       - name: Upload Windows setup artifact
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: floral-notepaper_windows_x64-setup.exe
           path: release-assets/floral-notepaper_windows_x64-setup.exe
@@ -512,7 +517,7 @@ jobs:
 
       - name: Upload Windows portable artifact
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: floral-notepaper_windows_portable.exe
           path: release-assets/floral-notepaper_windows_portable.exe
@@ -531,7 +536,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.detect-changes.outputs.checkout_ref || github.ref }}
@@ -540,12 +545,13 @@ jobs:
         if: ${{ github.event_name == 'issue_comment' && needs.detect-changes.outputs.build != 'true' }}
         run: echo "No build-relevant changes detected. tauri build is skipped." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Setup Node.js
+      - name: Setup pnpm and Node.js
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
-          node-version: "24"
-          cache: npm
+          runtime: node@24
+          cache: true
+          install: false
 
       - name: Setup Rust
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
@@ -557,7 +563,7 @@ jobs:
 
       - name: Install dependencies
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Disable macOS signing
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
@@ -592,7 +598,7 @@ jobs:
 
       - name: Build Tauri app
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
-        run: npm run tauri build -- --target aarch64-apple-darwin
+        run: pnpm tauri build --target aarch64-apple-darwin
 
       - name: Collect macOS artifact
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
@@ -623,7 +629,7 @@ jobs:
 
       - name: Upload macOS DMG artifact
         if: ${{ github.event_name != 'issue_comment' || needs.detect-changes.outputs.build == 'true' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: floral-notepaper_macos_aarch64.dmg
           path: release-assets/floral-notepaper_macos_aarch64.dmg
