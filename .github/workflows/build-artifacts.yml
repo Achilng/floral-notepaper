@@ -115,12 +115,23 @@ jobs:
         with:
           ref: ${{ needs.prepare-build.outputs.checkout_ref }}
 
-      - name: Setup pnpm and Node.js
+      # Historical tags and branches use npm. Select the toolchain after checkout.
+      - &setup-pnpm
+        name: Setup pnpm and Node.js
+        if: hashFiles('pnpm-lock.yaml') != ''
         uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           runtime: node@24
           cache: true
           install: false
+
+      - &setup-npm
+        name: Setup Node.js for npm
+        if: hashFiles('pnpm-lock.yaml') == ''
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24"
+          cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -131,8 +142,15 @@ jobs:
           cache-workspace-crates: "false"
           save-if: ${{ inputs.source_type == 'branch' && inputs.source_ref == 'main' }}
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - &install-frontend
+        name: Install frontend dependencies
+        shell: bash
+        run: |
+          if [[ -f pnpm-lock.yaml ]]; then
+            pnpm install --frozen-lockfile
+          else
+            npm ci
+          fi
 
       - name: Set version
         shell: pwsh
@@ -160,7 +178,8 @@ jobs:
           key: ${{ steps.restore-nsis-downloads.outputs.cache-primary-key }}
 
       - name: Build
-        run: pnpm tauri build
+        shell: bash
+        run: ./node_modules/.bin/tauri build
 
       - name: Collect artifacts
         shell: pwsh
@@ -197,12 +216,8 @@ jobs:
         with:
           ref: ${{ needs.prepare-build.outputs.checkout_ref }}
 
-      - name: Setup pnpm and Node.js
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          runtime: node@24
-          cache: true
-          install: false
+      - *setup-pnpm
+      - *setup-npm
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -218,8 +233,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev libxdo-dev
 
-      - name: Install frontend dependencies
-        run: pnpm install --frozen-lockfile
+      - *install-frontend
 
       - name: Set version
         run: |
@@ -237,7 +251,8 @@ jobs:
           node set-version.cjs "$ver"
 
       - name: Build
-        run: pnpm tauri build
+        shell: bash
+        run: ./node_modules/.bin/tauri build
 
       - name: Collect artifacts
         run: |
@@ -284,12 +299,8 @@ jobs:
         with:
           ref: ${{ needs.prepare-build.outputs.checkout_ref }}
 
-      - name: Setup pnpm and Node.js
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          runtime: node@24
-          cache: true
-          install: false
+      - *setup-pnpm
+      - *setup-npm
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -302,8 +313,7 @@ jobs:
           cache-workspace-crates: "false"
           save-if: ${{ inputs.source_type == 'branch' && inputs.source_ref == 'main' }}
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - *install-frontend
 
       - name: Set version and signing mode
         run: |
@@ -316,7 +326,8 @@ jobs:
           fi
 
       - name: Build
-        run: pnpm tauri build --target x86_64-apple-darwin
+        shell: bash
+        run: ./node_modules/.bin/tauri build --target x86_64-apple-darwin
 
       - name: Collect artifacts
         run: |
@@ -349,12 +360,8 @@ jobs:
         with:
           ref: ${{ needs.prepare-build.outputs.checkout_ref }}
 
-      - name: Setup pnpm and Node.js
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          runtime: node@24
-          cache: true
-          install: false
+      - *setup-pnpm
+      - *setup-npm
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -367,8 +374,7 @@ jobs:
           cache-workspace-crates: "false"
           save-if: ${{ inputs.source_type == 'branch' && inputs.source_ref == 'main' }}
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - *install-frontend
 
       - name: Set version and signing mode
         run: |
@@ -381,7 +387,8 @@ jobs:
           fi
 
       - name: Build
-        run: pnpm tauri build --target aarch64-apple-darwin
+        shell: bash
+        run: ./node_modules/.bin/tauri build --target aarch64-apple-darwin
 
       - name: Collect artifacts
         run: |

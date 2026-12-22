@@ -359,12 +359,23 @@ jobs:
           name: rebuild-source-overlay
           path: .
 
-      - name: Setup pnpm and Node.js
+      # Historical tags and branches use npm. Select the toolchain after checkout.
+      - &setup-pnpm
+        name: Setup pnpm and Node.js
+        if: hashFiles('pnpm-lock.yaml') != ''
         uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           runtime: node@24
           cache: true
           install: false
+
+      - &setup-npm
+        name: Setup Node.js for npm
+        if: hashFiles('pnpm-lock.yaml') == ''
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24"
+          cache: npm
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30
@@ -377,11 +388,19 @@ jobs:
           workspaces: "src-tauri -> target"
           cache-workspace-crates: "false"
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - &install-frontend
+        name: Install frontend dependencies
+        shell: bash
+        run: |
+          if [[ -f pnpm-lock.yaml ]]; then
+            pnpm install --frozen-lockfile
+          else
+            npm ci
+          fi
 
       - name: Build executable without bundling
-        run: pnpm tauri build --no-bundle --no-sign
+        shell: bash
+        run: ./node_modules/.bin/tauri build --no-bundle --no-sign
 
       - name: Mark executable for NSIS bundling
         shell: pwsh
@@ -590,20 +609,15 @@ jobs:
           name: rebuild-source-overlay
           path: .
 
-      - name: Setup pnpm and Node.js
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          runtime: node@24
-          cache: true
-          install: false
+      - *setup-pnpm
+      - *setup-npm
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - *install-frontend
 
       - name: Download signed Windows binaries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -664,7 +678,8 @@ jobs:
           key: ${{ steps.restore-nsis-downloads.outputs.cache-primary-key }}
 
       - name: Bundle NSIS installer without recompiling
-        run: pnpm tauri bundle --bundles nsis --no-sign
+        shell: bash
+        run: ./node_modules/.bin/tauri bundle --bundles nsis --no-sign
 
       - name: Verify binary hash and collect installer
         shell: pwsh
@@ -981,12 +996,8 @@ jobs:
           name: rebuild-source-overlay
           path: .
 
-      - name: Setup pnpm and Node.js
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          runtime: node@24
-          cache: true
-          install: false
+      - *setup-pnpm
+      - *setup-npm
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30
@@ -1000,14 +1011,14 @@ jobs:
           workspaces: "src-tauri -> target"
           cache-workspace-crates: "false"
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - *install-frontend
 
       - name: Build AArch64 executable without bundling
         # The AArch64 binary feeds both the NSIS installer and the MSIX package
         # (like the x64 binary), so the NSIS bundle type marker is patched
         # before code signing below.
-        run: pnpm tauri build --target aarch64-pc-windows-msvc --no-bundle --no-sign
+        shell: bash
+        run: ./node_modules/.bin/tauri build --target aarch64-pc-windows-msvc --no-bundle --no-sign
 
       - name: Mark AArch64 executable for NSIS bundling
         shell: pwsh
@@ -1201,12 +1212,8 @@ jobs:
           name: rebuild-source-overlay
           path: .
 
-      - name: Setup pnpm and Node.js
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          runtime: node@24
-          cache: true
-          install: false
+      - *setup-pnpm
+      - *setup-npm
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30
@@ -1214,8 +1221,7 @@ jobs:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
           targets: aarch64-pc-windows-msvc
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - *install-frontend
 
       - name: Download signed AArch64 Windows binaries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1276,7 +1282,8 @@ jobs:
           key: ${{ steps.restore-nsis-downloads.outputs.cache-primary-key }}
 
       - name: Bundle AArch64 NSIS installer without recompiling
-        run: pnpm tauri bundle --target aarch64-pc-windows-msvc --bundles nsis --no-sign
+        shell: bash
+        run: ./node_modules/.bin/tauri bundle --target aarch64-pc-windows-msvc --bundles nsis --no-sign
 
       - name: Verify binary hash and collect AArch64 installer
         shell: pwsh
@@ -2065,12 +2072,8 @@ jobs:
           name: rebuild-source-overlay
           path: .
 
-      - name: Setup pnpm and Node.js
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          runtime: node@24
-          cache: true
-          install: false
+      - *setup-pnpm
+      - *setup-npm
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30
@@ -2088,11 +2091,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev libxdo-dev
 
-      - name: Install frontend dependencies
-        run: pnpm install --frozen-lockfile
+      - *install-frontend
 
       - name: Build
-        run: pnpm tauri build --no-sign
+        shell: bash
+        run: ./node_modules/.bin/tauri build --no-sign
 
       - name: Collect release assets
         shell: bash
@@ -2165,12 +2168,8 @@ jobs:
           name: rebuild-source-overlay
           path: .
 
-      - name: Setup pnpm and Node.js
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          runtime: node@24
-          cache: true
-          install: false
+      - *setup-pnpm
+      - *setup-npm
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30
@@ -2184,11 +2183,11 @@ jobs:
           workspaces: "src-tauri -> target"
           cache-workspace-crates: "false"
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - *install-frontend
 
       - name: Build without signing
-        run: pnpm tauri build --target x86_64-apple-darwin --no-sign
+        shell: bash
+        run: ./node_modules/.bin/tauri build --target x86_64-apple-darwin --no-sign
 
       - name: Collect release asset
         shell: bash
@@ -2240,12 +2239,8 @@ jobs:
           name: rebuild-source-overlay
           path: .
 
-      - name: Setup pnpm and Node.js
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          runtime: node@24
-          cache: true
-          install: false
+      - *setup-pnpm
+      - *setup-npm
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30
@@ -2259,11 +2254,11 @@ jobs:
           workspaces: "src-tauri -> target"
           cache-workspace-crates: "false"
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - *install-frontend
 
       - name: Build without signing
-        run: pnpm tauri build --target aarch64-apple-darwin --no-sign
+        shell: bash
+        run: ./node_modules/.bin/tauri build --target aarch64-apple-darwin --no-sign
 
       - name: Collect release asset
         shell: bash

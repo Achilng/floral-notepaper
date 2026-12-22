@@ -506,6 +506,7 @@ Store 发布的重试 = 对同一 Tag 重新手动触发并选择 `true`（Tag �
 - **不修改** Release 的标题、正文与 Notes；Microsoft Store 是否发布由 Rebuild 自己的 `publish-to-store` 开关决定；
 - 若 Tag 中 `package.json` 或 `src-tauri/Cargo.toml` 的版本与 Tag 不一致，Rebuild 会在 Runner 工作区生成临时修正版，并分发到所有源码构建与 NSIS 打包 Job；不会提交、推送或移动 Tag；
 - 上述自动修正仅适用于 Rebuild。Tag Push、手动 Release 以及 `src-tauri/tauri.conf.json` 的版本校验仍保持严格一致；
+- 各平台根据目标 Tag 自带的锁文件安装依赖。有 `pnpm-lock.yaml` 时执行 `pnpm install --frozen-lockfile`，迁移前的 Tag 使用原有 `package-lock.json` 执行 `npm ci`。构建和打包均使用该版本安装的 Tauri CLI。
 - 历史 Tag 不需要包含当前发布链新增的校验/打包辅助文件。`validate-release` 会从本次 Rebuild Workflow 的 Commit 提取受控脚本和 `src-tauri/msix` 模板，与临时版本修正合并为 `rebuild-source-overlay`，再覆盖到各 Job 的 Tag 工作区；应用源码仍来自目标 Tag；
 - 产物版本号与原 Tag 一致，已安装用户不会收到重复更新提示；
 - `rebuild-release.yml` 只是 reusable workflow 调用壳；构建、签名和验证主链只在 `release.yml` 维护。
