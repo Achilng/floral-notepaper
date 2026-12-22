@@ -13,7 +13,9 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import type { Components, ExtraProps } from "react-markdown";
 import "katex/dist/katex.min.css";
 import remarkAlerts from "./remarkAlerts";
+import remarkCountdown from "./remarkCountdown";
 import rehypeTaskLists from "./rehypeTaskLists";
+import { Countdown } from "./Countdown";
 import { resolveMarkdownImageSrc } from "./imageSrc";
 
 function CodeBlock({ children, language }: { children: React.ReactNode; language?: string }) {
@@ -78,7 +80,7 @@ const TaskListContext = createContext<((offset: number, checked: boolean) => voi
   undefined,
 );
 
-const remarkPlugins = [remarkGfm, remarkMath, remarkAlerts];
+const remarkPlugins = [remarkGfm, remarkMath, remarkAlerts, remarkCountdown];
 const sanitizeSchema = {
   ...defaultSchema,
   tagNames: [...(defaultSchema.tagNames ?? []), "mark", "center", "font", "u", "abbr"],
@@ -90,6 +92,8 @@ const sanitizeSchema = {
       "className",
       "data-alert-type",
       "dataAlertType",
+      "data-countdown-target",
+      "dataCountdownTarget",
     ],
     font: ["color", "size", "face"],
     abbr: ["title"],
@@ -200,6 +204,15 @@ const staticComponents: Components = {
     </h4>
   ),
   p: ({ children }) => <p className="text-ink-soft leading-[1.9]">{children}</p>,
+  span: ({ node, children, ...props }) => {
+    const target =
+      (node?.properties?.dataCountdownTarget as string | undefined) ??
+      (node?.properties?.["data-countdown-target"] as string | undefined);
+    if (typeof target === "string") {
+      return <Countdown target={target} fallback={children} />;
+    }
+    return <span {...props}>{children}</span>;
+  },
   strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
   em: ({ children }) => <em className="italic text-bamboo-light">{children}</em>,
   blockquote: Blockquote,
