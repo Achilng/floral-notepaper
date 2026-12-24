@@ -684,26 +684,120 @@ function EditorScreen({
   const handleReplace = () => {
     const match = find.matches[find.currentIndex];
     if (!match) return;
-    onContentChange(replaceMatch(content, match, replacement));
+    commitEdit(replaceMatch(content, match, replacement), { forcePush: true });
   };
 
   const handleReplaceAll = () => {
-    onContentChange(replaceAllMatches(content, find.query, replacement));
+    commitEdit(replaceAllMatches(content, find.query, replacement), { forcePush: true });
     find.close();
   };
 
   const pendingCursorRef = useRef<number | null>(null);
+  const undoStackRef = useRef<{ content: string; cursor: number }[]>([]);
+  const redoStackRef = useRef<{ content: string; cursor: number }[]>([]);
+  const composingRef = useRef(false);
+  const lastEditTimeRef = useRef(0);
+  const lastCursorRef = useRef(0);
+  const strikeGuardRef = useRef(0);
+
+  // 统一编辑入口：非 undo/redo 触发时 push undo（连续打字 500ms 合并，按钮 forcePush 不合并）
+  const commitEdit = (next: string, opts?: { forcePush?: boolean; cursor?: number }) => {
+    const now = Date.now();
+    const merged = !opts?.forcePush && now - lastEditTimeRef.current < 500;
+    if (!merged) {
+      undoStackRef.current.push({ content, cursor: lastCursorRef.current });
+      if (undoStackRef.current.length > 100) undoStackRef.current.shift();
+      redoStackRef.current = [];
+    }
+    lastEditTimeRef.current = now;
+    lastCursorRef.current = opts?.cursor ?? next.length;
+    onContentChange(next);
+  };
+
+  // textarea 输入入口：IME 组合期间不 push，避免拼音中间态进栈
+  const handleContentInput = (value: string) => {
+    if (composingRef.current) {
+      onContentChange(value);
+      return;
+    }
+    commitEdit(value, { cursor: contentRef.current?.selectionStart ?? value.length });
+  };
+
+  const handleUndo = () => {
+    const prev = undoStackRef.current.pop();
+    if (prev == null) return;
+    redoStackRef.current.push({ content, cursor: lastCursorRef.current });
+    lastEditTimeRef.current = Date.now();
+    lastCursorRef.current = prev.cursor;
+    pendingCursorRef.current = prev.cursor;
+    onContentChange(prev.content);
+  };
+
+  const handleRedo = () => {
+    const next = redoStackRef.current.pop();
+    if (next == null) return;
+    undoStackRef.current.push({ content, cursor: lastCursorRef.current });
+    lastEditTimeRef.current = Date.now();
+    lastCursorRef.current = next.cursor;
+    pendingCursorRef.current = next.cursor;
+    onContentChange(next.content);
+  };
 
   const insertStrikethrough = () => {
+    const now = Date.now();
+    if (now - strikeGuardRef.current < 300) return;
+    strikeGuardRef.current = now;
     const ta = contentRef.current;
     if (!ta) return;
     const start = ta.selectionStart ?? 0;
     const end = ta.selectionEnd ?? start;
     const selected = content.slice(start, end);
     const wrapped = `~~${selected}~~`;
-    onContentChange(content.slice(0, start) + wrapped + content.slice(end));
+    commitEdit(content.slice(0, start) + wrapped + content.slice(end), { forcePush: true });
     // 有选中文本 → 光标移到 wrapped 末尾；没选中 → 光标移到两个 ~~ 之间
     pendingCursorRef.current = selected ? start + wrapped.length : start + 2;
+  };
+
+  // 光标所在行的行首位置
+  const lineStartOf = (pos: number) => content.lastIndexOf("\n", pos - 1) + 1;
+
+  const insertHeading = () => {
+    const ta = contentRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart ?? 0;
+    const ls = lineStartOf(start);
+    commitEdit(content.slice(0, ls) + "# " + content.slice(ls), { forcePush: true });
+    pendingCursorRef.current = start + 2;
+  };
+
+  const insertQuote = () => {
+    const ta = contentRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart ?? 0;
+    const ls = lineStartOf(start);
+    commitEdit(content.slice(0, ls) + "> " + content.slice(ls), { forcePush: true });
+    pendingCursorRef.current = start + 2;
+  };
+
+  const insertDivider = () => {
+    const ta = contentRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart ?? 0;
+    const end = ta.selectionEnd ?? start;
+    const divider = "\n---\n";
+    commitEdit(content.slice(0, start) + divider + content.slice(end), { forcePush: true });
+    pendingCursorRef.current = start + divider.length;
+  };
+
+  const insertCode = () => {
+    const ta = contentRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart ?? 0;
+    const end = ta.selectionEnd ?? start;
+    const selected = content.slice(start, end);
+    const wrapped = "```\n" + selected + "\n```";
+    commitEdit(content.slice(0, start) + wrapped + content.slice(end), { forcePush: true });
+    pendingCursorRef.current = selected ? start + wrapped.length : start + 4;
   };
 
   // 插入删除线后，等 content 更新（React 渲染）再把光标落到目标位置
@@ -711,6 +805,7 @@ function EditorScreen({
     const cursor = pendingCursorRef.current;
     if (cursor == null) return;
     pendingCursorRef.current = null;
+    lastCursorRef.current = cursor;
     const ta = contentRef.current;
     if (ta) {
       ta.focus();
@@ -848,9 +943,63 @@ function EditorScreen({
           <>
             <button
               type="button"
+              onClick={handleUndo}
+              aria-label={t("main.editor.undoLabel", { defaultValue: "撤销" })}
+              className="ml-auto w-7 h-7 flex items-center justify-center rounded-full text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/60 transition-all"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 7v6h6" />
+                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              aria-label={t("main.editor.redoLabel", { defaultValue: "重做" })}
+              className="w-7 h-7 flex items-center justify-center rounded-full text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/60 transition-all"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 7v6h-6" />
+                <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={insertHeading}
+              aria-label={t("main.toolbar.heading", { defaultValue: "标题" })}
+              className="w-7 h-7 flex items-center justify-center rounded-full text-[13px] font-semibold text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/60 transition-all"
+            >
+              H
+            </button>
+            <button
+              type="button"
+              onClick={insertQuote}
+              aria-label={t("main.toolbar.quote", { defaultValue: "引用" })}
+              className="w-7 h-7 flex items-center justify-center rounded-full text-[13px] font-semibold text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/60 transition-all"
+            >
+              &gt;
+            </button>
+            <button
+              type="button"
+              onClick={insertDivider}
+              aria-label={t("main.toolbar.hr", { defaultValue: "分割线" })}
+              className="w-7 h-7 flex items-center justify-center rounded-full text-[13px] font-semibold text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/60 transition-all"
+            >
+              —
+            </button>
+            <button
+              type="button"
+              onClick={insertCode}
+              aria-label={t("main.toolbar.code", { defaultValue: "代码" })}
+              className="w-7 h-7 flex items-center justify-center rounded-full text-[11px] font-semibold text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/60 transition-all"
+            >
+              {"</>"}
+            </button>
+            <button
+              type="button"
               onClick={insertStrikethrough}
               aria-label={t("main.toolbar.strikethrough", { defaultValue: "删除线" })}
-              className="ml-auto w-7 h-7 flex items-center justify-center rounded-full text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/60 transition-all"
+              className="w-7 h-7 flex items-center justify-center rounded-full text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/60 transition-all"
             >
               <svg
                 width="14"
@@ -931,7 +1080,13 @@ function EditorScreen({
             ref={contentRef}
             data-tab-indent="true"
             value={content}
-            onChange={(event) => onContentChange(event.target.value)}
+            onChange={(event) => handleContentInput(event.target.value)}
+            onCompositionStart={() => {
+              composingRef.current = true;
+            }}
+            onCompositionEnd={() => {
+              composingRef.current = false;
+            }}
             onPaste={onPaste}
             onDrop={onDrop}
             onDragOver={onDragOver}
