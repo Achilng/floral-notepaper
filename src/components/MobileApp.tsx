@@ -947,7 +947,16 @@ function EditorScreen({
               aria-label={t("main.editor.undoLabel", { defaultValue: "撤销" })}
               className="ml-auto w-7 h-7 flex items-center justify-center rounded-full text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/60 transition-all"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M3 7v6h6" />
                 <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
               </svg>
@@ -958,7 +967,16 @@ function EditorScreen({
               aria-label={t("main.editor.redoLabel", { defaultValue: "重做" })}
               className="w-7 h-7 flex items-center justify-center rounded-full text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/60 transition-all"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M21 7v6h-6" />
                 <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" />
               </svg>
