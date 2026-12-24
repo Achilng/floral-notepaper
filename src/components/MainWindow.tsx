@@ -1390,6 +1390,9 @@ export function MainWindow({
 
   const persistSettings = useCallback(
     (nextConfig: AppConfig) => {
+      const defaultViewChanged =
+        normalizeViewMode(nextConfig.defaultViewMode) !==
+        normalizeViewMode(settingsConfigRef.current?.defaultViewMode ?? "split");
       if (settingsSaveTimer.current) {
         clearTimeout(settingsSaveTimer.current);
       }
@@ -1404,7 +1407,10 @@ export function MainWindow({
           const savedConfig = await saveConfig(normalizedConfig);
           setSettingsConfig(savedConfig);
           setSavedDataDir(savedConfig.dataDir);
-          setViewMode(normalizeViewMode(savedConfig.defaultViewMode));
+          // 仅当用户修改了「默认视图」时才切换当前视图；字号缩放等设置变更不应打断当前视图
+          if (defaultViewChanged) {
+            setViewMode(normalizeViewMode(savedConfig.defaultViewMode));
+          }
 
           if (savedConfig.dataDir !== previousDataDir) {
             const loadedNotes = await refreshNotes();
