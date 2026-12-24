@@ -59,4 +59,15 @@ describe("note utilities", () => {
     const workGroup = groups.find((g) => g.category === "工作");
     expect(workGroup?.notes).toEqual([]);
   });
+
+  it("orders categories by custom order, unknown ones after, uncategorized last", () => {
+    const groups = groupNotesByCategory(notes, ["日常", "工作", "学习", "新建"], ["学习", "日常"]);
+    // 学习、日常按自定义顺序在前；工作、新建不在顺序中，按默认规则（空分类优先、按名称）排在后面
+    expect(groups.map((g) => g.category)).toEqual(["学习", "日常", "工作", "新建", ""]);
+  });
+
+  it("ignores custom order entries for categories that no longer exist", () => {
+    const groups = groupNotesByCategory(notes, ["日常"], ["已删除", "日常"]);
+    expect(groups.map((g) => g.category)).toEqual(["日常", ""]);
+  });
 });

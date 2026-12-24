@@ -45,9 +45,14 @@ export interface CategoryGroup {
   latestUpdatedAt: string;
 }
 
+/**
+ * 按分类分组。`customOrder` 为用户拖动排好的分类顺序：在其中的分类按该顺序排列，
+ * 不在其中的（例如新建的）排在后面并保持默认规则；未分类组始终在最后。
+ */
 export function groupNotesByCategory(
   notes: NoteMetadata[],
   allCategories: string[] = [],
+  customOrder: string[] = [],
 ): CategoryGroup[] {
   const groups = new Map<string, NoteMetadata[]>();
 
@@ -75,9 +80,15 @@ export function groupNotesByCategory(
     });
   }
 
+  const rank = new Map(customOrder.map((name, index) => [name, index]));
   result.sort((a, b) => {
     if (!a.category) return 1;
     if (!b.category) return -1;
+    const aRank = rank.get(a.category);
+    const bRank = rank.get(b.category);
+    if (aRank !== undefined && bRank !== undefined) return aRank - bRank;
+    if (aRank !== undefined) return -1;
+    if (bRank !== undefined) return 1;
     const aEmpty = a.notes.length === 0;
     const bEmpty = b.notes.length === 0;
     if (aEmpty && !bEmpty) return -1;
