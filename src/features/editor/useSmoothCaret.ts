@@ -222,10 +222,10 @@ export function useSmoothCaret(
         lineHeight,
         Math.max(fontSize * 1.15, Math.round(fontSize * 1.25)),
       );
-      const verticalOffset = Math.max(0, (lineHeight - caretHeight) / 2);
-
       const x = borderLeft + paddingLeft + marker.offsetLeft - textarea.scrollLeft;
-      const y = borderTop + paddingTop + marker.offsetTop - textarea.scrollTop + verticalOffset;
+      // marker.offsetTop 已落在该行文字的垂直中心附近，不再额外叠加行高偏移，
+      // 否则自定义光标会整体下移、与文字不在同一水平轴。
+      const y = borderTop + paddingTop + marker.offsetTop - textarea.scrollTop;
 
       syncOverlayGeometry();
       caret.style.height = `${caretHeight}px`;
