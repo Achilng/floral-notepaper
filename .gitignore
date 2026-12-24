@@ -67,3 +67,9 @@ temp/
 nul
 tsconfig.tsbuildinfo
 Docs/windows-install-chain-code-review.md
+
+## 本机构建环境（fork 期间，不提交）
+.cargo-home/
+.tmp/
+pnpm-lock.yaml
+
