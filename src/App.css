@@ -284,6 +284,38 @@ input::placeholder {
   cursor: default;
 }
 
+.markdown-selectable input[type="checkbox"]:not(:disabled) {
+  cursor: pointer;
+}
+
+.contains-task-list .contains-task-list {
+  padding-left: 1.25rem;
+}
+
+.task-list-item > p {
+  display: inline;
+  margin: 0;
+}
+
+.task-list-item-text {
+  transition: opacity 0.15s ease;
+}
+
+.task-list-item[data-task-checked="true"] > .task-list-item-text,
+.task-list-item[data-task-checked="true"] > p > .task-list-item-text {
+  text-decoration: line-through;
+  opacity: 0.52;
+}
+
+.task-list-item > .task-copy-btn {
+  opacity: 0;
+}
+
+.task-list-item:hover:not(:has(.task-list-item:hover)) > .task-copy-btn,
+.task-list-item > .task-copy-btn:focus-visible {
+  opacity: 1;
+}
+
 .markdown-selectable button,
 .markdown-selectable svg {
   -webkit-user-select: none;

@@ -59,6 +59,7 @@
   "markdown": {
     "copied": "已复制",
     "copy": "复制",
+    "copyTask": "复制任务内容",
     "emptyHint": "预览区会显示当前笔记内容",
     "alert": {
       "note": "备注",
@@ -106,7 +107,8 @@
       "headingText": "标题",
       "italicText": "斜体文本",
       "listItem": "列表项",
-      "quoteText": "引用文本"
+      "quoteText": "引用文本",
+      "taskItem": "待办事项"
     },
     "search": {
       "empty": "还没有笔记",
@@ -146,6 +148,7 @@
       "italic": "斜体",
       "ol": "有序列表",
       "quote": "引用",
+      "task": "任务列表",
       "ul": "无序列表"
     },
     "window": {
