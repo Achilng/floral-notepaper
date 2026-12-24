@@ -63,7 +63,7 @@ export function NotepadOpenPanel({ notes, onOpenNote }: NotepadOpenPanelProps) {
         </div>
       </div>
 
-      <div className="p-2 pt-0 flex-1 min-h-0 overflow-y-auto">
+      <div data-smooth-scroll="true" className="p-2 pt-0 flex-1 min-h-0 overflow-y-auto">
         <div className="space-y-0.5">
           {filteredNotes.map((note) => (
             <button

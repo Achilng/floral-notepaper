@@ -270,6 +270,11 @@ input::placeholder {
   color: var(--color-ink-ghost);
 }
 
+/* 编辑器字体：默认 / 内置宋体 / 用户导入字体，由 --editor-font-family 控制 */
+.editor-font {
+  font-family: var(--editor-font-family, var(--font-body));
+}
+
 .markdown-selectable,
 .markdown-selectable * {
   -webkit-user-select: text;

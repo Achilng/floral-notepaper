@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
 import { ContextMenuProvider } from "./components/ContextMenu";
 import { MainWindow } from "./components/MainWindow";
@@ -8,14 +8,30 @@ import { ToastContainer } from "./components/Toast";
 import { tabToIndentListener } from "indent-textarea";
 import { getConfig } from "./features/settings/api";
 import { applyTheme, watchSystemTheme } from "./features/settings/theme";
+import { applyEditorFont, normalizeEditorFontMode } from "./features/settings/editorFont";
 import type { AppConfig, ThemeOption } from "./features/settings/types";
+import { useSmoothScrolling } from "./features/editor/smoothScroll";
 import { getInitialRoute } from "./features/windows/windowRoutes";
 import { syncLanguage } from "./locales";
 import { listen } from "@tauri-apps/api/event";
 
+function applyDocumentEditorConfig(config: AppConfig) {
+  document.documentElement.style.setProperty(
+    "--tab-indent-size",
+    String(config.tabIndentSize ?? 4),
+  );
+  applyEditorFont({
+    editorFontMode: normalizeEditorFontMode(config.editorFontMode),
+    customFontPath: config.customFontPath ?? "",
+  });
+}
+
 function App() {
   const route = getInitialRoute();
   const activeView = route.view;
+  const [smoothScrolling, setSmoothScrolling] = useState(true);
+
+  useSmoothScrolling(smoothScrolling);
 
   useEffect(() => {
     let cleanup = () => {};
@@ -24,10 +40,8 @@ function App() {
         const theme = (config.theme || "system") as ThemeOption;
         applyTheme(theme);
         cleanup = watchSystemTheme(theme);
-        document.documentElement.style.setProperty(
-          "--tab-indent-size",
-          String(config.tabIndentSize ?? 2),
-        );
+        applyDocumentEditorConfig(config);
+        setSmoothScrolling(config.smoothScrolling ?? true);
         void syncLanguage(config.locale);
       })
       .catch(() => {});
@@ -37,15 +51,14 @@ function App() {
   useEffect(() => {
     let themeCleanup = () => {};
     const unlisten = listen<AppConfig>("config-changed", (event) => {
-      const theme = (event.payload.theme || "system") as ThemeOption;
+      const config = event.payload;
+      const theme = (config.theme || "system") as ThemeOption;
       applyTheme(theme);
       themeCleanup();
       themeCleanup = watchSystemTheme(theme);
-      document.documentElement.style.setProperty(
-        "--tab-indent-size",
-        String(event.payload.tabIndentSize ?? 2),
-      );
-      void syncLanguage(event.payload.locale);
+      applyDocumentEditorConfig(config);
+      setSmoothScrolling(config.smoothScrolling ?? true);
+      void syncLanguage(config.locale);
     });
     return () => {
       themeCleanup();

@@ -1,15 +1,22 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { checkGlobalShortcut, chooseBackgroundImage } from "../features/settings/api";
+import {
+  checkGlobalShortcut,
+  chooseBackgroundImage,
+  chooseCustomFont,
+} from "../features/settings/api";
 import { UpdateSettingsSection } from "../features/update/UpdateSettingsSection";
 import type {
   AppConfig,
   BackgroundFit,
+  EditorFontMode,
   ThemeOption,
   TileColorMode,
   ViewMode,
 } from "../features/settings/types";
+import { getErrorMessage } from "../features/notes/api";
+import { showToast } from "./Toast";
 import {
   formatHeldKeys,
   hotkeyToConfigString,
@@ -79,6 +86,36 @@ export function SettingsPanel({ config, onChange, onMigrateDataDir, onClose }: S
     ],
     [t],
   );
+  const editorFontModes = useMemo<Array<{ value: EditorFontMode; label: string }>>(
+    () => [
+      {
+        value: "default",
+        label: t("settings.editorFont.default", { defaultValue: "默认字体" }),
+      },
+      {
+        value: "serif",
+        label: t("settings.editorFont.serif", { defaultValue: "思源宋体" }),
+      },
+      {
+        value: "custom",
+        label: t("settings.editorFont.custom", { defaultValue: "自定义字体" }),
+      },
+    ],
+    [t],
+  );
+  const customFontName = config.customFontPath
+    ? (config.customFontPath.split(/[/\\]/).pop() ?? config.customFontPath)
+    : "";
+  const handleChooseCustomFont = async () => {
+    try {
+      const sourcePath = await chooseCustomFont();
+      if (!sourcePath) return;
+      const savedPath = await invoke<string>("copy_custom_font", { sourcePath });
+      onChange({ ...config, editorFontMode: "custom", customFontPath: savedPath });
+    } catch (error) {
+      showToast(getErrorMessage(error));
+    }
+  };
   const localeOptions = useMemo(
     () =>
       LOCALE_OPTIONS.map(({ value, labelKey, defaultLabel }) => ({
@@ -114,7 +151,10 @@ export function SettingsPanel({ config, onChange, onMigrateDataDir, onClose }: S
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto scrollbar-hidden px-4 py-4 space-y-5">
+      <div
+        data-smooth-scroll="true"
+        className="flex-1 overflow-y-auto scrollbar-hidden px-4 py-4 space-y-5"
+      >
         <section className="space-y-2">
           <label className="block text-[11px] font-body text-ink-faint">
             {t("settings.theme.label", { defaultValue: "主题" })}
@@ -220,6 +260,49 @@ export function SettingsPanel({ config, onChange, onMigrateDataDir, onClose }: S
           />
         </section>
 
+        <section className="space-y-2">
+          <label className="block text-[11px] font-body text-ink-faint">
+            {t("settings.editorExperience.label", { defaultValue: "编辑器体验" })}
+          </label>
+          <ToggleRow
+            label={t("settings.ctrlWheelZoom", { defaultValue: "Ctrl+滚轮缩放字号" })}
+            checked={config.ctrlWheelZoom ?? true}
+            onChange={(checked) => setConfigValue("ctrlWheelZoom", checked)}
+          />
+          <ToggleRow
+            label={t("settings.smoothScrolling", { defaultValue: "平滑滚动" })}
+            checked={config.smoothScrolling ?? true}
+            onChange={(checked) => setConfigValue("smoothScrolling", checked)}
+          />
+          <ToggleRow
+            label={t("settings.smoothCaretAnimation", { defaultValue: "光标平滑移动" })}
+            checked={config.smoothCaretAnimation ?? true}
+            onChange={(checked) => setConfigValue("smoothCaretAnimation", checked)}
+          />
+          <ToggleRow
+            label={t("settings.smoothCursorBlinking", { defaultValue: "光标呼吸闪烁" })}
+            checked={config.smoothCursorBlinking ?? true}
+            onChange={(checked) => setConfigValue("smoothCursorBlinking", checked)}
+          />
+          <ToggleRow
+            label={t("settings.autoSaveOnFocusChange", { defaultValue: "编辑器失焦时自动保存" })}
+            checked={config.autoSaveOnFocusChange ?? false}
+            onChange={(checked) => setConfigValue("autoSaveOnFocusChange", checked)}
+          />
+          <ToggleRow
+            label={t("settings.trimTrailingWhitespace", {
+              defaultValue: "保存时删除行尾空格",
+            })}
+            checked={config.trimTrailingWhitespace ?? true}
+            onChange={(checked) => setConfigValue("trimTrailingWhitespace", checked)}
+          />
+          <ToggleRow
+            label={t("settings.insertFinalNewline", { defaultValue: "保存时补齐末尾换行" })}
+            checked={config.insertFinalNewline ?? true}
+            onChange={(checked) => setConfigValue("insertFinalNewline", checked)}
+          />
+        </section>
+
         {/* 快捷键功能设置区域，与上方常规设置分开 */}
         <section className="space-y-2">
           <ToggleRow
@@ -294,7 +377,7 @@ export function SettingsPanel({ config, onChange, onMigrateDataDir, onClose }: S
 
         <section className="space-y-2">
           <label className="block text-[11px] font-body text-ink-faint">
-            {t("settings.tabIndentSize", { defaultValue: "Tab 缩进宽��" })}
+            {t("settings.tabIndentSize", { defaultValue: "Tab 缩进宽度" })}
           </label>
           <div className="flex items-center gap-3 h-9 rounded-lg px-2.5 bg-paper-warm/45 border border-paper-deep/25">
             <input
@@ -302,14 +385,57 @@ export function SettingsPanel({ config, onChange, onMigrateDataDir, onClose }: S
               min={1}
               max={8}
               step={1}
-              value={config.tabIndentSize ?? 2}
+              value={config.tabIndentSize ?? 4}
               onChange={(event) => setConfigValue("tabIndentSize", Number(event.target.value))}
               className="flex-1 h-1 accent-bamboo cursor-pointer appearance-none bg-transparent [&::-webkit-slider-runnable-track]:h-[3px] [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-paper-deep/50 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-bamboo [&::-webkit-slider-thumb]:-mt-[4.5px] [&::-webkit-slider-thumb]:shadow-[0_1px_3px_rgba(0,0,0,0.15)]"
             />
             <span className="text-[12px] font-mono text-ink-soft tabular-nums w-10 text-right">
-              {config.tabIndentSize ?? 2}
+              {config.tabIndentSize ?? 4}
             </span>
           </div>
+        </section>
+
+        <section className="space-y-2">
+          <label className="block text-[11px] font-body text-ink-faint">
+            {t("settings.editorFont.label", { defaultValue: "编辑器字体" })}
+          </label>
+          <SlidingButtonGroup
+            options={editorFontModes}
+            value={config.editorFontMode ?? "default"}
+            onChange={(value: EditorFontMode) => setConfigValue("editorFontMode", value)}
+          />
+          {config.editorFontMode === "custom" && (
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={customFontName}
+                readOnly
+                placeholder={t("settings.editorFont.none", { defaultValue: "未选择字体文件" })}
+                className="min-w-0 flex-1 h-8 px-2.5 rounded-lg bg-paper-warm/70 border border-paper-deep/40 text-[11px] font-mono text-ink-faint truncate"
+              />
+              <button
+                type="button"
+                onClick={() => void handleChooseCustomFont()}
+                className="h-8 px-3 rounded-lg border border-paper-deep/45 text-[11px] text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/50 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {t("settings.editorFont.choose", { defaultValue: "选择字体" })}
+              </button>
+              {config.customFontPath && (
+                <button
+                  type="button"
+                  onClick={() => setConfigValue("customFontPath", "")}
+                  className="h-8 px-3 rounded-lg border border-red-400/40 text-[11px] text-red-400 hover:bg-red-400/10 transition-colors cursor-pointer"
+                >
+                  {t("settings.editorFont.clear", { defaultValue: "清除" })}
+                </button>
+              )}
+            </div>
+          )}
+          <p className="px-2.5 py-2 rounded-lg bg-paper-warm/35 border border-paper-deep/20 text-[12px] text-ink-faint editor-font">
+            {t("settings.editorFont.preview", {
+              defaultValue: "花笺 · 永字八法 · The quick brown fox",
+            })}
+          </p>
         </section>
 
         <section className="space-y-2">

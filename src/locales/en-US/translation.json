@@ -437,7 +437,27 @@
         "contain": "Contain",
         "repeat": "Repeat"
       }
-    }
+    },
+    "editorFont": {
+      "label": "Editor font",
+      "default": "Default",
+      "serif": "Source Han Serif",
+      "custom": "Custom font",
+      "choose": "Choose Font",
+      "clear": "Clear",
+      "none": "No font file selected",
+      "preview": "花笺 · The quick brown fox"
+    },
+    "editorExperience": {
+      "label": "Editor experience"
+    },
+    "smoothScrolling": "Smooth scrolling",
+    "smoothCaretAnimation": "Smooth caret movement",
+    "smoothCursorBlinking": "Smooth caret blinking",
+    "autoSaveOnFocusChange": "Auto-save when editor loses focus",
+    "trimTrailingWhitespace": "Trim trailing whitespace on save",
+    "insertFinalNewline": "Insert final newline on save",
+    "ctrlWheelZoom": "Ctrl+wheel zoom font size"
   },
   "tile": {
     "empty": "Empty"

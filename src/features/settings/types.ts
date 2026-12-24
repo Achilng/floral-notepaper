@@ -4,6 +4,7 @@ export type ThemeOption = "light" | "dark" | "system";
 
 export type TileColorMode = "system" | "custom";
 export type BackgroundFit = "cover" | "contain" | "repeat";
+export type EditorFontMode = "default" | "serif" | "custom";
 
 export interface AppConfig {
   locale: string;
@@ -28,6 +29,15 @@ export interface AppConfig {
   tileRenderMarkdown: boolean;
   renderHtmlMarkdown: boolean;
   splitScrollSync: boolean;
+  autoSaveOnFocusChange: boolean;
+  trimTrailingWhitespace: boolean;
+  insertFinalNewline: boolean;
+  smoothScrolling: boolean;
+  smoothCaretAnimation: boolean;
+  smoothCursorBlinking: boolean;
+  ctrlWheelZoom: boolean;
+  editorFontMode: EditorFontMode;
+  customFontPath: string;
   surfaceWidth?: number;
   surfaceHeight?: number;
   toggleVisibilityShortcut: string;

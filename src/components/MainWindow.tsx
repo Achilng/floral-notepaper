@@ -8,7 +8,7 @@ import {
   Suspense,
   lazy,
 } from "react";
-import type { MouseEvent } from "react";
+import type { FocusEvent, MouseEvent } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -68,6 +68,9 @@ import {
 import { cleanUnusedImages, saveImageFromPath } from "../features/images/api";
 import { useImagePaste, insertTextAtCursor } from "../features/images/useImagePaste";
 import { useImageBaseDir } from "../features/images/useImageBaseDir";
+import { normalizeContentForSaveWithSelection } from "../features/editor/contentNormalization";
+import { clampEditorFontSize, useCtrlWheelZoom } from "../features/editor/editorZoom";
+import { useSmoothCaret } from "../features/editor/useSmoothCaret";
 import type { ExternalFile, Note, NoteMetadata } from "../features/notes/types";
 import {
   countNoteChars,
@@ -407,6 +410,7 @@ export function MainWindow({
   const { popupRef: categoryMenuRef, popupPosition: categoryMenuPosition } =
     useViewportPopupPosition(categoryMenu, categoryMenuConfirmDelete);
   const contentRef = useRef<HTMLTextAreaElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
   const windowLabelRef = useRef("main");
   const previewScrollRef = useRef<HTMLDivElement>(null);
   const scrollMaps = useRef<{
@@ -437,6 +441,8 @@ export function MainWindow({
   contentValueRef.current = content;
   const titleValueRef = useRef(title);
   titleValueRef.current = title;
+  const settingsConfigRef = useRef(settingsConfig);
+  settingsConfigRef.current = settingsConfig;
   const notesRef = useRef(notes);
   notesRef.current = notes;
   const externalFilesRef = useRef(externalFiles);
@@ -1141,28 +1147,67 @@ export function MainWindow({
         setSaveState(state);
       };
 
+      const config = settingsConfigRef.current;
+      const textarea = contentRef.current;
+      const selectionStart =
+        textarea && contentValueRef.current === contentSnapshot
+          ? textarea.selectionStart
+          : contentSnapshot.length;
+      const selectionEnd =
+        textarea && contentValueRef.current === contentSnapshot
+          ? textarea.selectionEnd
+          : contentSnapshot.length;
+      const normalized = normalizeContentForSaveWithSelection(
+        contentSnapshot,
+        selectionStart,
+        selectionEnd,
+        {
+          trimTrailingWhitespace: config?.trimTrailingWhitespace ?? true,
+          insertFinalNewline: config?.insertFinalNewline ?? true,
+        },
+      );
+      const contentToSave = normalized.content;
+      const syncNormalizedContent = () => {
+        if (!normalized.changed || !stillCurrent() || contentValueRef.current !== contentSnapshot) {
+          return;
+        }
+        contentValueRef.current = contentToSave;
+        setContent(contentToSave);
+        window.requestAnimationFrame(() => {
+          const currentTextarea = contentRef.current;
+          if (!currentTextarea || selectedIdRef.current !== id) return;
+          if (contentValueRef.current !== contentToSave) return;
+          currentTextarea.setSelectionRange(
+            Math.min(normalized.selectionStart, contentToSave.length),
+            Math.min(normalized.selectionEnd, contentToSave.length),
+          );
+        });
+      };
+
       const externalFile = externalFilesRef.current.find((file) => file.id === id) ?? null;
 
       settleSaveState("saving");
       try {
         if (externalFile) {
-          await saveExternalFile(externalFile.filePath, contentSnapshot);
+          await saveExternalFile(externalFile.filePath, contentToSave);
           lastExternalSaveRef.current = Date.now();
           const mtime = await getFileModifiedTime(externalFile.filePath);
           if (stillCurrent()) {
             externalFileMtimeRef.current = mtime;
           }
-          settleSaveState(contentValueRef.current === contentSnapshot ? "saved" : "dirty");
+          syncNormalizedContent();
+          settleSaveState(contentValueRef.current === contentToSave ? "saved" : "dirty");
         } else {
           const category = notesRef.current.find((note) => note.id === id)?.category ?? "";
           const note = await updateNote(id, {
             title: titleSnapshot,
-            content: contentSnapshot,
+            content: contentToSave,
             category,
           });
           replaceNoteMetadata(note);
+          syncNormalizedContent();
           const contentChanged =
-            contentValueRef.current !== contentSnapshot || titleValueRef.current !== titleSnapshot;
+            contentValueRef.current !== contentToSave || titleValueRef.current !== titleSnapshot;
           settleSaveState(contentChanged ? "dirty" : "saved");
         }
         return true;
@@ -1182,6 +1227,28 @@ export function MainWindow({
       return run;
     },
     [performSave],
+  );
+
+  // 焦点离开编辑器时保存（窗口失焦不触发）：事件循环结束后用 document.hasFocus()
+  // 区分“页面内焦点转移”与“整个窗口失去焦点”。
+  const scheduleFocusChangeSave = useCallback(() => {
+    window.setTimeout(() => {
+      if (!document.hasFocus() || document.visibilityState === "hidden") return;
+      const config = settingsConfigRef.current;
+      if (!config?.autoSaveOnFocusChange || saveStateRef.current !== "dirty") return;
+      void saveCurrentNote();
+    }, 0);
+  }, [saveCurrentNote]);
+
+  const handleEditorBlur = useCallback(
+    (event: FocusEvent<HTMLElement>) => {
+      const nextFocus = event.relatedTarget as Node | null;
+      if (nextFocus && (nextFocus === contentRef.current || nextFocus === titleInputRef.current)) {
+        return;
+      }
+      scheduleFocusChangeSave();
+    },
+    [scheduleFocusChangeSave],
   );
 
   useEffect(() => {
@@ -1362,6 +1429,38 @@ export function MainWindow({
       persistSettings(nextConfig);
     },
     [persistSettings],
+  );
+
+  const editorActive = Boolean(selectedId) && (viewMode === "edit" || viewMode === "split");
+
+  const handleEditorFontZoom = useCallback(
+    (direction: 1 | -1) => {
+      const config = settingsConfigRef.current;
+      if (!config) return;
+      const currentSize = config.fontSize ?? 14;
+      const nextSize = clampEditorFontSize(currentSize + direction);
+      if (nextSize === currentSize) return;
+      const nextConfig = { ...config, fontSize: nextSize };
+      // 连续滚轮事件可能在 React 提交前连续到达，先同步 ref 避免丢失缩放步进
+      settingsConfigRef.current = nextConfig;
+      handleSettingsChange(nextConfig);
+    },
+    [handleSettingsChange],
+  );
+
+  const ctrlWheelZoom = settingsConfig?.ctrlWheelZoom ?? true;
+  useCtrlWheelZoom(contentRef, editorActive, ctrlWheelZoom, handleEditorFontZoom, viewMode);
+
+  const smoothCaretAnimation = settingsConfig?.smoothCaretAnimation ?? true;
+  const smoothCursorBlinking = settingsConfig?.smoothCursorBlinking ?? true;
+  useSmoothCaret(
+    contentRef,
+    content,
+    editorActive,
+    smoothCaretAnimation || smoothCursorBlinking,
+    smoothCaretAnimation,
+    smoothCursorBlinking,
+    `${viewMode}:${settingsConfig?.fontSize ?? 14}:${settingsConfig?.editorFontMode ?? "default"}:${settingsConfig?.customFontPath ?? ""}`,
   );
 
   const handleCloseSettings = useCallback(() => {
@@ -2308,7 +2407,7 @@ export function MainWindow({
                 </div>
               )}
 
-              <div className="flex-1 overflow-y-auto px-2 pb-2">
+              <div data-smooth-scroll="true" className="flex-1 overflow-y-auto px-2 pb-2">
                 <div className="space-y-0.5">
                   {externalFiles.length > 0 && (
                     <>
@@ -2880,12 +2979,14 @@ export function MainWindow({
               className="animate-note-enter px-6 pt-4 pb-2 shrink-0 border-b border-paper-deep/15"
             >
               <input
+                ref={titleInputRef}
                 type="text"
                 value={title}
                 onChange={(event) => {
                   setTitle(event.target.value);
                   markDirty();
                 }}
+                onBlur={handleEditorBlur}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
                     event.preventDefault();
@@ -2971,19 +3072,21 @@ export function MainWindow({
                         <textarea
                           ref={contentRef}
                           data-tab-indent="true"
+                          data-smooth-scroll="true"
                           value={content}
                           onChange={(event) => {
                             setContent(event.target.value);
                             markDirty();
                           }}
+                          onBlur={handleEditorBlur}
                           onPaste={imagePasteHandler}
                           onDrop={imageDropHandler}
                           onDragOver={imageDragOverHandler}
                           onScroll={handleEditorScroll}
-                          className="w-full h-full leading-[1.9] text-ink-soft font-body placeholder:text-ink-ghost/40"
+                          className="w-full h-full leading-[1.9] text-ink-soft editor-font placeholder:text-ink-ghost/40"
                           style={{
                             fontSize: `${settingsConfig?.fontSize ?? 14}px`,
-                            tabSize: `var(--tab-indent-size, 2)`,
+                            tabSize: `var(--tab-indent-size, 4)`,
                           }}
                           placeholder={t("main.editor.contentPlaceholder", {
                             defaultValue: "开始写作……",
@@ -3026,6 +3129,7 @@ export function MainWindow({
                       )}
                       <div
                         ref={previewScrollRef}
+                        data-smooth-scroll="true"
                         onScroll={handlePreviewScroll}
                         className={`flex-1 overflow-y-auto px-6 pb-6 ${
                           viewMode === "preview" ? "pt-3" : "pt-1"

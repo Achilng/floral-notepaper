@@ -418,7 +418,27 @@
         "contain": "完整",
         "repeat": "平鋪"
       }
-    }
+    },
+    "editorFont": {
+      "label": "編輯器字體",
+      "default": "預設字體",
+      "serif": "思源宋體",
+      "custom": "自訂字體",
+      "choose": "選擇字體",
+      "clear": "清除",
+      "none": "未選擇字體檔案",
+      "preview": "花箋 · 永字八法 · The quick brown fox"
+    },
+    "editorExperience": {
+      "label": "編輯器體驗"
+    },
+    "smoothScrolling": "平滑滾動",
+    "smoothCaretAnimation": "游標平滑移動",
+    "smoothCursorBlinking": "游標呼吸閃爍",
+    "autoSaveOnFocusChange": "編輯器失焦時自動儲存",
+    "trimTrailingWhitespace": "儲存時刪除行尾空格",
+    "insertFinalNewline": "儲存時補齊末尾換行",
+    "ctrlWheelZoom": "Ctrl+滾輪縮放字號"
   },
   "tile": {
     "empty": "空"

@@ -437,7 +437,27 @@
         "contain": "完整",
         "repeat": "平铺"
       }
-    }
+    },
+    "editorFont": {
+      "label": "编辑器字体",
+      "default": "默认字体",
+      "serif": "思源宋体",
+      "custom": "自定义字体",
+      "choose": "选择字体",
+      "clear": "清除",
+      "none": "未选择字体文件",
+      "preview": "花笺 · 永字八法 · The quick brown fox"
+    },
+    "editorExperience": {
+      "label": "编辑器体验"
+    },
+    "smoothScrolling": "平滑滚动",
+    "smoothCaretAnimation": "光标平滑移动",
+    "smoothCursorBlinking": "光标呼吸闪烁",
+    "autoSaveOnFocusChange": "编辑器失焦时自动保存",
+    "trimTrailingWhitespace": "保存时删除行尾空格",
+    "insertFinalNewline": "保存时补齐末尾换行",
+    "ctrlWheelZoom": "Ctrl+滚轮缩放字号"
   },
   "tile": {
     "empty": "空"

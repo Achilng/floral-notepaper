@@ -246,9 +246,64 @@ fn copy_background_image(_app: AppHandle, source_path: String) -> Result<String,
 }
 
 #[tauri::command]
+fn copy_custom_font(app: AppHandle, source_path: String) -> Result<String, AppError> {
+    let source = PathBuf::from(source_path.trim());
+    if !source.is_file() {
+        return Err(AppError {
+            code: "invalidSource".into(),
+            message: "custom font source not found".into(),
+            details: Default::default(),
+        });
+    }
+
+    let ext = source
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if !matches!(ext.as_str(), "ttf" | "otf" | "woff" | "woff2") {
+        return Err(AppError {
+            code: "unsupportedFontFormat".into(),
+            message: "unsupported font format".into(),
+            details: Default::default(),
+        });
+    }
+
+    let store = default_store()?;
+    let dir = store.data_dir().join("fonts");
+    fs::create_dir_all(&dir)?;
+
+    let old_config = store.load_config()?;
+    if !old_config.custom_font_path.is_empty() {
+        let old_path = PathBuf::from(&old_config.custom_font_path);
+        if old_path.starts_with(&dir) && old_path.is_file() {
+            let _ = fs::remove_file(&old_path);
+        }
+    }
+
+    let dest = dir.join(format!("font-{}.{}", uuid::Uuid::new_v4(), ext));
+    fs::copy(&source, &dest)?;
+    let _ = app.asset_protocol_scope().allow_directory(&dir, true);
+
+    dest.to_str().map(str::to_string).ok_or_else(|| AppError {
+        code: "path".into(),
+        message: "invalid destination path".into(),
+        details: Default::default(),
+    })
+}
+
+#[tauri::command]
 fn config_save(app: AppHandle, config: AppConfig) -> Result<AppConfig, AppError> {
     let store = default_store()?;
     let previous = store.load_config()?;
+    if !previous.custom_font_path.is_empty() && previous.custom_font_path != config.custom_font_path
+    {
+        let fonts_dir = store.data_dir().join("fonts");
+        let old_path = PathBuf::from(&previous.custom_font_path);
+        if old_path.starts_with(&fonts_dir) && old_path.is_file() {
+            let _ = fs::remove_file(&old_path);
+        }
+    }
     desktop::apply_runtime_config(&app, &previous, &config).map_err(|error| {
         match error.downcast::<AppError>() {
             Ok(app_error) => *app_error,
@@ -276,6 +331,7 @@ fn config_migrate_data_dir(app: AppHandle, new_data_dir: String) -> Result<AppCo
     let scope = app.asset_protocol_scope();
     let _ = scope.allow_directory(new_path.join("images"), true);
     let _ = scope.allow_directory(new_path.join("backgrounds"), true);
+    let _ = scope.allow_directory(new_path.join("fonts"), true);
 
     let config = new_store.load_config()?;
     let _ = app.emit("config-changed", &config);
@@ -452,6 +508,7 @@ pub fn run() {
                 let scope = app.asset_protocol_scope();
                 let _ = scope.allow_directory(data.join("images"), true);
                 let _ = scope.allow_directory(data.join("backgrounds"), true);
+                let _ = scope.allow_directory(data.join("fonts"), true);
             }
             let updater_state = updater::UpdaterState::new(app.package_info().version.to_string());
             if let Err(error) = updater_state.initialize() {
@@ -490,6 +547,7 @@ pub fn run() {
             images_clean_unused,
             config_get,
             copy_background_image,
+            copy_custom_font,
             config_save,
             config_migrate_data_dir,
             global_shortcut_check,
