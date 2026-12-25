@@ -1832,6 +1832,9 @@ export function MainWindow({
     selectedId,
     settingsConfig?.fontSize,
     settingsConfig?.renderHtmlMarkdown,
+    settingsConfig?.previewLineHeight,
+    settingsConfig?.previewParagraphSpacing,
+    settingsConfig?.preserveBlankLines,
     splitRatio,
     viewMode,
   ]);
@@ -3047,6 +3050,9 @@ export function MainWindow({
                           }
                           fontSize={settingsConfig?.fontSize ?? 14}
                           renderHtml={settingsConfig?.renderHtmlMarkdown ?? false}
+                          lineHeight={settingsConfig?.previewLineHeight}
+                          paragraphSpacing={settingsConfig?.previewParagraphSpacing}
+                          preserveBlankLines={settingsConfig?.preserveBlankLines}
                           imageBaseDir={imageBaseDir ?? undefined}
                         />
                       </div>

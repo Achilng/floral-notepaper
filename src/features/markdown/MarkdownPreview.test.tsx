@@ -7,6 +7,44 @@ vi.mock("@tauri-apps/plugin-opener", () => ({
 }));
 
 describe("MarkdownPreview", () => {
+  test("spaces prose and quotes without splitting verse or changing line breaks", () => {
+    const markup = renderToStaticMarkup(
+      <MarkdownPreview
+        content={"> First  \n> Second\n\nOne\n\nTwo\n\n\nThree"}
+        lineHeight={1.6}
+        paragraphSpacing={1}
+        preserveBlankLines
+      />,
+    );
+    expect(markup).toContain("--preview-line-height:1.6");
+    expect(markup).toContain("<br");
+    expect(markup.match(/margin-top:1lh/g)).toHaveLength(2);
+    expect(markup).toContain("margin-top:2lh");
+    expect(markup).toContain("margin-bottom:0");
+  });
+
+  test("keeps legacy defaults and supports fractional gaps with HTML enabled", () => {
+    const content = "First\r\n  \r\n\r\nSecond";
+    expect(renderToStaticMarkup(<MarkdownPreview content={content} />)).not.toContain(
+      "margin-top:",
+    );
+    const markup = renderToStaticMarkup(
+      <MarkdownPreview content={content} paragraphSpacing={0.5} renderHtml />,
+    );
+    expect(markup).toContain("margin-top:0.5lh");
+  });
+
+  test("does not insert spacing within lists or across code blocks", () => {
+    const markup = renderToStaticMarkup(
+      <MarkdownPreview
+        content={"- One\n\n  Two\n\n~~~\nx\n\ny\n~~~\n\nEnd"}
+        paragraphSpacing={1}
+        preserveBlankLines
+      />,
+    );
+    expect(markup).not.toContain("margin-top:");
+  });
+
   test("marks rendered Markdown content as selectable", () => {
     const markup = renderToStaticMarkup(<MarkdownPreview content="# 花笺\n\n正文" />);
 
