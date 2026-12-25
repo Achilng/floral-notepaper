@@ -461,5 +461,24 @@
   },
   "tile": {
     "empty": "空"
+  },
+  "explorer": {
+    "title": "资源管理器",
+    "chooseRoot": "选择目录",
+    "changeRoot": "更换目录",
+    "clearRoot": "清除目录",
+    "emptyHint": "选择文件夹后可在此浏览和管理文件",
+    "emptyFolder": "空文件夹",
+    "newFile": "新建文件",
+    "newFolder": "新建文件夹",
+    "rename": "重命名",
+    "delete": "删除",
+    "confirmDelete": "确认删除「{{name}}」？文件会移入回收站。",
+    "copyPath": "复制路径",
+    "copiedPath": "已复制路径",
+    "reveal": "在资源管理器中显示",
+    "refresh": "刷新",
+    "loading": "加载中…",
+    "namePlaceholder": "输入名称…"
   }
 }

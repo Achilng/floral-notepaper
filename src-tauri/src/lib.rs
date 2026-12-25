@@ -1,4 +1,5 @@
 pub mod desktop;
+pub mod explorer;
 pub mod json_io;
 pub mod locales;
 pub mod services;
@@ -570,7 +571,14 @@ pub fn run() {
             updater::commands::update_install,
             updater::commands::update_install_prepare_report,
             updater::commands::update_cancel,
-            take_startup_file
+            take_startup_file,
+            explorer::explorer_list_dir,
+            explorer::explorer_create_file,
+            explorer::explorer_create_dir,
+            explorer::explorer_rename,
+            explorer::explorer_delete,
+            explorer::explorer_move,
+            explorer::explorer_open_path
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

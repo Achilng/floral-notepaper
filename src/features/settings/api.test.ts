@@ -62,6 +62,7 @@ describe("settings api", () => {
       ctrlWheelZoom: true,
       editorFontMode: "default",
       customFontPath: "",
+      explorerRootPath: "",
       openAtCursor: true,
     };
     mockedInvoke.mockResolvedValue(config);
@@ -105,6 +106,7 @@ describe("settings api", () => {
       ctrlWheelZoom: false,
       editorFontMode: "custom",
       customFontPath: "D:\\fonts\\custom.ttf",
+      explorerRootPath: "",
       openAtCursor: true,
     };
     mockedInvoke.mockResolvedValue(config);

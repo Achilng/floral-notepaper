@@ -99,6 +99,8 @@ pub struct AppConfig {
     pub editor_font_mode: String,
     #[serde(default)]
     pub custom_font_path: String,
+    #[serde(default)]
+    pub explorer_root_path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface_width: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -161,7 +163,7 @@ pub struct AppError {
 }
 
 impl AppError {
-    fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
+    pub(crate) fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
             code: code.into(),
             message: message.into(),
@@ -505,7 +507,7 @@ fn canonical_for_compare(path: &Path) -> PathBuf {
 // the same Recycle Bin semantics when FOF_ALLOWUNDO is set, without activating
 // the failing COM class.
 #[cfg(target_os = "windows")]
-fn recycle_path(path: &Path) -> Result<(), AppError> {
+pub(crate) fn recycle_path(path: &Path) -> Result<(), AppError> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::UI::Shell::{
         SHFileOperationW, FOF_ALLOWUNDO, FOF_NO_UI, FOF_WANTNUKEWARNING, FO_DELETE, SHFILEOPSTRUCTW,
@@ -558,7 +560,7 @@ fn recycle_path(path: &Path) -> Result<(), AppError> {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn recycle_path(path: &Path) -> Result<(), AppError> {
+pub(crate) fn recycle_path(path: &Path) -> Result<(), AppError> {
     trash::delete(path).map_err(|error| {
         AppError::new("trash", format!("移入回收站失败: {error}"))
             .with_detail("path", path.display().to_string())
@@ -742,6 +744,7 @@ impl NoteStore {
         config.data_dir = Some(self.data_dir.to_string_lossy().to_string());
         config.tab_indent_size = config.tab_indent_size.clamp(1, 8);
         config.editor_font_mode = normalize_editor_font_mode(&config.editor_font_mode);
+        config.explorer_root_path = config.explorer_root_path.trim().to_string();
         let needs_tab_indent_migration = !self.tab_indent_migration_path().exists();
         if needs_tab_indent_migration && config.tab_indent_size == 2 {
             // 旧版本默认缩进为 2；仅在首次升级时迁移为新默认 4，之后用户手动设为 2 不再覆盖
@@ -763,6 +766,7 @@ impl NoteStore {
         config.data_dir = Some(self.data_dir.to_string_lossy().to_string());
         config.tab_indent_size = config.tab_indent_size.clamp(1, 8);
         config.editor_font_mode = normalize_editor_font_mode(&config.editor_font_mode);
+        config.explorer_root_path = config.explorer_root_path.trim().to_string();
         is_safe_data_dir(&self.data_dir)?;
         fs::create_dir_all(self.data_dir.join("notes"))?;
         let _ = fs::write(self.tab_indent_migration_path(), "");
@@ -1202,6 +1206,7 @@ impl NoteStore {
             ctrl_wheel_zoom: default_ctrl_wheel_zoom(),
             editor_font_mode: default_editor_font_mode(),
             custom_font_path: String::new(),
+            explorer_root_path: String::new(),
             surface_width: None,
             surface_height: None,
             toggle_visibility_shortcut: default_toggle_visibility_shortcut(),
@@ -1983,6 +1988,7 @@ mod tests {
         assert!(default_config.ctrl_wheel_zoom);
         assert_eq!(default_config.editor_font_mode, "default");
         assert_eq!(default_config.custom_font_path, "");
+        assert_eq!(default_config.explorer_root_path, "");
         assert_eq!(
             default_config.data_dir.as_deref(),
             Some(store.data_dir().to_string_lossy().as_ref())
@@ -2027,6 +2033,7 @@ mod tests {
             ctrl_wheel_zoom: false,
             editor_font_mode: "custom".into(),
             custom_font_path: "D:\\fonts\\custom.ttf".into(),
+            explorer_root_path: String::new(),
             surface_width: None,
             surface_height: None,
             toggle_visibility_shortcut: String::new(),

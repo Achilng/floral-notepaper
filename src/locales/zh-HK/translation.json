@@ -442,5 +442,24 @@
   },
   "tile": {
     "empty": "空"
+  },
+  "explorer": {
+    "title": "資源管理器",
+    "chooseRoot": "選擇目錄",
+    "changeRoot": "更換目錄",
+    "clearRoot": "清除目錄",
+    "emptyHint": "選擇資料夾後可在此瀏覽和管理檔案",
+    "emptyFolder": "空資料夾",
+    "newFile": "新增檔案",
+    "newFolder": "新增資料夾",
+    "rename": "重新命名",
+    "delete": "刪除",
+    "confirmDelete": "確認刪除「{{name}}」？檔案會移入回收站。",
+    "copyPath": "複製路徑",
+    "copiedPath": "已複製路徑",
+    "reveal": "在檔案總管中顯示",
+    "refresh": "重新整理",
+    "loading": "載入中…",
+    "namePlaceholder": "輸入名稱…"
   }
 }

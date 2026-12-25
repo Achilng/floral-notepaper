@@ -38,6 +38,7 @@ export interface AppConfig {
   ctrlWheelZoom: boolean;
   editorFontMode: EditorFontMode;
   customFontPath: string;
+  explorerRootPath: string;
   surfaceWidth?: number;
   surfaceHeight?: number;
   toggleVisibilityShortcut: string;

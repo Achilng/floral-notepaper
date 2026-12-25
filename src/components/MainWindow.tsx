@@ -16,6 +16,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { exportMarkdownNote, importMarkdownNote } from "../features/importExport/api";
 import { MarkdownPreviewLazy as MarkdownPreview } from "../features/markdown/MarkdownPreviewLazy";
 import { showToast } from "./Toast";
+import { ExplorerPanel } from "./ExplorerPanel";
+import { chooseExplorerDirectory } from "../features/explorer/api";
 import {
   createScrollSyncMap,
   interpolateScrollOffset,
@@ -679,7 +681,7 @@ export function MainWindow({
           getFileModifiedTime(filePath),
         ]);
         const fileName = filePath.split(/[\\/]/).pop() ?? filePath;
-        const displayTitle = fileName.replace(/\.(md|txt)$/i, "");
+        const displayTitle = fileName.replace(/\.(md|markdown|txt)$/i, "");
 
         setExternalFiles((current) => {
           if (current.some((f) => f.id === filePath)) {
@@ -1435,6 +1437,90 @@ export function MainWindow({
       persistSettings(nextConfig);
     },
     [persistSettings],
+  );
+
+  const handleChooseExplorerRoot = useCallback(async () => {
+    const dir = await chooseExplorerDirectory();
+    if (!dir) return;
+    let config = settingsConfigRef.current;
+    if (!config) {
+      try {
+        config = await getConfig();
+      } catch (error) {
+        showToast(getErrorMessage(error));
+        return;
+      }
+    }
+    const nextConfig = { ...config, explorerRootPath: dir };
+    settingsConfigRef.current = nextConfig;
+    handleSettingsChange(nextConfig);
+  }, [handleSettingsChange]);
+
+  const handleClearExplorerRoot = useCallback(() => {
+    const config = settingsConfigRef.current;
+    if (!config) return;
+    const nextConfig = { ...config, explorerRootPath: "" };
+    settingsConfigRef.current = nextConfig;
+    handleSettingsChange(nextConfig);
+  }, [handleSettingsChange]);
+
+  const handleOpenExplorerFile = useCallback(
+    (path: string) => {
+      void loadExternalFile(path);
+    },
+    [loadExternalFile],
+  );
+
+  // 资源管理器重命名/移动后同步已打开的外部文件与当前选中路径
+  const handleExplorerEntryMoved = useCallback((oldPath: string, newPath: string) => {
+    const normalize = (value: string) => value.replace(/\\/g, "/");
+    const oldBase = normalize(oldPath);
+    const remap = (value: string) => {
+      const normalized = normalize(value);
+      if (normalized === oldBase) return newPath;
+      if (normalized.startsWith(`${oldBase}/`)) return newPath + value.slice(oldPath.length);
+      return null;
+    };
+    setExternalFiles((current) =>
+      current.map((file) => {
+        const nextPath = remap(file.filePath);
+        if (!nextPath || nextPath === file.filePath) return file;
+        const fileName = nextPath.split(/[\\/]/).pop() ?? nextPath;
+        return {
+          ...file,
+          id: nextPath,
+          filePath: nextPath,
+          title: fileName.replace(/\.(md|markdown|txt)$/i, ""),
+        };
+      }),
+    );
+    const currentSelected = selectedIdRef.current;
+    if (!currentSelected) return;
+    const nextSelected = remap(currentSelected);
+    if (!nextSelected || nextSelected === currentSelected) return;
+    selectedIdRef.current = nextSelected;
+    setSelectedId(nextSelected);
+    const fileName = nextSelected.split(/[\\/]/).pop() ?? nextSelected;
+    const displayTitle = fileName.replace(/\.(md|markdown|txt)$/i, "");
+    titleValueRef.current = displayTitle;
+    setTitle(displayTitle);
+  }, []);
+
+  const handleExplorerEntryDeleted = useCallback(
+    (deletedPath: string) => {
+      const normalize = (value: string) => value.replace(/\\/g, "/");
+      const deletedBase = normalize(deletedPath);
+      const isDeleted = (value: string) => {
+        const normalized = normalize(value);
+        return normalized === deletedBase || normalized.startsWith(`${deletedBase}/`);
+      };
+      setExternalFiles((current) => current.filter((file) => !isDeleted(file.filePath)));
+      const currentSelected = selectedIdRef.current;
+      if (currentSelected && isDeleted(currentSelected)) {
+        clearCurrentNote();
+      }
+    },
+    [clearCurrentNote],
   );
 
   const editorActive = Boolean(selectedId) && (viewMode === "edit" || viewMode === "split");
@@ -2415,6 +2501,15 @@ export function MainWindow({
 
               <div data-smooth-scroll="true" className="flex-1 overflow-y-auto px-2 pb-2">
                 <div className="space-y-0.5">
+                  <ExplorerPanel
+                    rootPath={settingsConfig?.explorerRootPath ?? ""}
+                    selectedPath={selectedId}
+                    onChooseRoot={() => void handleChooseExplorerRoot()}
+                    onClearRoot={handleClearExplorerRoot}
+                    onOpenTextFile={handleOpenExplorerFile}
+                    onEntryMoved={handleExplorerEntryMoved}
+                    onEntryDeleted={handleExplorerEntryDeleted}
+                  />
                   {externalFiles.length > 0 && (
                     <>
                       <div className="px-3 py-1.5 text-[10px] text-ink-ghost/50 font-mono tracking-wider uppercase">
