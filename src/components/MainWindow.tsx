@@ -8,7 +8,7 @@ import {
   Suspense,
   lazy,
 } from "react";
-import type { MouseEvent } from "react";
+import type { FocusEvent, MouseEvent } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -16,6 +16,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { exportMarkdownNote, importMarkdownNote } from "../features/importExport/api";
 import { MarkdownPreviewLazy as MarkdownPreview } from "../features/markdown/MarkdownPreviewLazy";
 import { showToast } from "./Toast";
+import { ExplorerPanel } from "./ExplorerPanel";
+import { chooseExplorerDirectory } from "../features/explorer/api";
 import {
   createScrollSyncMap,
   interpolateScrollOffset,
@@ -68,6 +70,9 @@ import {
 import { cleanUnusedImages, saveImageFromPath } from "../features/images/api";
 import { useImagePaste, insertTextAtCursor } from "../features/images/useImagePaste";
 import { useImageBaseDir } from "../features/images/useImageBaseDir";
+import { normalizeContentForSaveWithSelection } from "../features/editor/contentNormalization";
+import { clampEditorFontSize, useCtrlWheelZoom } from "../features/editor/editorZoom";
+import { useSmoothCaret } from "../features/editor/useSmoothCaret";
 import type { ExternalFile, Note, NoteMetadata } from "../features/notes/types";
 import {
   countNoteChars,
@@ -407,6 +412,7 @@ export function MainWindow({
   const { popupRef: categoryMenuRef, popupPosition: categoryMenuPosition } =
     useViewportPopupPosition(categoryMenu, categoryMenuConfirmDelete);
   const contentRef = useRef<HTMLTextAreaElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
   const windowLabelRef = useRef("main");
   const previewScrollRef = useRef<HTMLDivElement>(null);
   const scrollMaps = useRef<{
@@ -437,6 +443,8 @@ export function MainWindow({
   contentValueRef.current = content;
   const titleValueRef = useRef(title);
   titleValueRef.current = title;
+  const settingsConfigRef = useRef(settingsConfig);
+  settingsConfigRef.current = settingsConfig;
   const notesRef = useRef(notes);
   notesRef.current = notes;
   const externalFilesRef = useRef(externalFiles);
@@ -673,7 +681,7 @@ export function MainWindow({
           getFileModifiedTime(filePath),
         ]);
         const fileName = filePath.split(/[\\/]/).pop() ?? filePath;
-        const displayTitle = fileName.replace(/\.(md|txt)$/i, "");
+        const displayTitle = fileName.replace(/\.(md|markdown|txt)$/i, "");
 
         setExternalFiles((current) => {
           if (current.some((f) => f.id === filePath)) {
@@ -1141,28 +1149,67 @@ export function MainWindow({
         setSaveState(state);
       };
 
+      const config = settingsConfigRef.current;
+      const textarea = contentRef.current;
+      const selectionStart =
+        textarea && contentValueRef.current === contentSnapshot
+          ? textarea.selectionStart
+          : contentSnapshot.length;
+      const selectionEnd =
+        textarea && contentValueRef.current === contentSnapshot
+          ? textarea.selectionEnd
+          : contentSnapshot.length;
+      const normalized = normalizeContentForSaveWithSelection(
+        contentSnapshot,
+        selectionStart,
+        selectionEnd,
+        {
+          trimTrailingWhitespace: config?.trimTrailingWhitespace ?? true,
+          insertFinalNewline: config?.insertFinalNewline ?? true,
+        },
+      );
+      const contentToSave = normalized.content;
+      const syncNormalizedContent = () => {
+        if (!normalized.changed || !stillCurrent() || contentValueRef.current !== contentSnapshot) {
+          return;
+        }
+        contentValueRef.current = contentToSave;
+        setContent(contentToSave);
+        window.requestAnimationFrame(() => {
+          const currentTextarea = contentRef.current;
+          if (!currentTextarea || selectedIdRef.current !== id) return;
+          if (contentValueRef.current !== contentToSave) return;
+          currentTextarea.setSelectionRange(
+            Math.min(normalized.selectionStart, contentToSave.length),
+            Math.min(normalized.selectionEnd, contentToSave.length),
+          );
+        });
+      };
+
       const externalFile = externalFilesRef.current.find((file) => file.id === id) ?? null;
 
       settleSaveState("saving");
       try {
         if (externalFile) {
-          await saveExternalFile(externalFile.filePath, contentSnapshot);
+          await saveExternalFile(externalFile.filePath, contentToSave);
           lastExternalSaveRef.current = Date.now();
           const mtime = await getFileModifiedTime(externalFile.filePath);
           if (stillCurrent()) {
             externalFileMtimeRef.current = mtime;
           }
-          settleSaveState(contentValueRef.current === contentSnapshot ? "saved" : "dirty");
+          syncNormalizedContent();
+          settleSaveState(contentValueRef.current === contentToSave ? "saved" : "dirty");
         } else {
           const category = notesRef.current.find((note) => note.id === id)?.category ?? "";
           const note = await updateNote(id, {
             title: titleSnapshot,
-            content: contentSnapshot,
+            content: contentToSave,
             category,
           });
           replaceNoteMetadata(note);
+          syncNormalizedContent();
           const contentChanged =
-            contentValueRef.current !== contentSnapshot || titleValueRef.current !== titleSnapshot;
+            contentValueRef.current !== contentToSave || titleValueRef.current !== titleSnapshot;
           settleSaveState(contentChanged ? "dirty" : "saved");
         }
         return true;
@@ -1182,6 +1229,28 @@ export function MainWindow({
       return run;
     },
     [performSave],
+  );
+
+  // 焦点离开编辑器时保存（窗口失焦不触发）：事件循环结束后用 document.hasFocus()
+  // 区分“页面内焦点转移”与“整个窗口失去焦点”。
+  const scheduleFocusChangeSave = useCallback(() => {
+    window.setTimeout(() => {
+      if (!document.hasFocus() || document.visibilityState === "hidden") return;
+      const config = settingsConfigRef.current;
+      if (!config?.autoSaveOnFocusChange || saveStateRef.current !== "dirty") return;
+      void saveCurrentNote();
+    }, 0);
+  }, [saveCurrentNote]);
+
+  const handleEditorBlur = useCallback(
+    (event: FocusEvent<HTMLElement>) => {
+      const nextFocus = event.relatedTarget as Node | null;
+      if (nextFocus && (nextFocus === contentRef.current || nextFocus === titleInputRef.current)) {
+        return;
+      }
+      scheduleFocusChangeSave();
+    },
+    [scheduleFocusChangeSave],
   );
 
   useEffect(() => {
@@ -1323,6 +1392,9 @@ export function MainWindow({
 
   const persistSettings = useCallback(
     (nextConfig: AppConfig) => {
+      const defaultViewChanged =
+        normalizeViewMode(nextConfig.defaultViewMode) !==
+        normalizeViewMode(settingsConfigRef.current?.defaultViewMode ?? "split");
       if (settingsSaveTimer.current) {
         clearTimeout(settingsSaveTimer.current);
       }
@@ -1337,7 +1409,10 @@ export function MainWindow({
           const savedConfig = await saveConfig(normalizedConfig);
           setSettingsConfig(savedConfig);
           setSavedDataDir(savedConfig.dataDir);
-          setViewMode(normalizeViewMode(savedConfig.defaultViewMode));
+          // 仅当用户修改了「默认视图」时才切换当前视图；字号缩放等设置变更不应打断当前视图
+          if (defaultViewChanged) {
+            setViewMode(normalizeViewMode(savedConfig.defaultViewMode));
+          }
 
           if (savedConfig.dataDir !== previousDataDir) {
             const loadedNotes = await refreshNotes();
@@ -1362,6 +1437,122 @@ export function MainWindow({
       persistSettings(nextConfig);
     },
     [persistSettings],
+  );
+
+  const handleChooseExplorerRoot = useCallback(async () => {
+    const dir = await chooseExplorerDirectory();
+    if (!dir) return;
+    let config = settingsConfigRef.current;
+    if (!config) {
+      try {
+        config = await getConfig();
+      } catch (error) {
+        showToast(getErrorMessage(error));
+        return;
+      }
+    }
+    const nextConfig = { ...config, explorerRootPath: dir };
+    settingsConfigRef.current = nextConfig;
+    handleSettingsChange(nextConfig);
+  }, [handleSettingsChange]);
+
+  const handleClearExplorerRoot = useCallback(() => {
+    const config = settingsConfigRef.current;
+    if (!config) return;
+    const nextConfig = { ...config, explorerRootPath: "" };
+    settingsConfigRef.current = nextConfig;
+    handleSettingsChange(nextConfig);
+  }, [handleSettingsChange]);
+
+  const handleOpenExplorerFile = useCallback(
+    (path: string) => {
+      void loadExternalFile(path);
+    },
+    [loadExternalFile],
+  );
+
+  // 资源管理器重命名/移动后同步已打开的外部文件与当前选中路径
+  const handleExplorerEntryMoved = useCallback((oldPath: string, newPath: string) => {
+    const normalize = (value: string) => value.replace(/\\/g, "/");
+    const oldBase = normalize(oldPath);
+    const remap = (value: string) => {
+      const normalized = normalize(value);
+      if (normalized === oldBase) return newPath;
+      if (normalized.startsWith(`${oldBase}/`)) return newPath + value.slice(oldPath.length);
+      return null;
+    };
+    setExternalFiles((current) =>
+      current.map((file) => {
+        const nextPath = remap(file.filePath);
+        if (!nextPath || nextPath === file.filePath) return file;
+        const fileName = nextPath.split(/[\\/]/).pop() ?? nextPath;
+        return {
+          ...file,
+          id: nextPath,
+          filePath: nextPath,
+          title: fileName.replace(/\.(md|markdown|txt)$/i, ""),
+        };
+      }),
+    );
+    const currentSelected = selectedIdRef.current;
+    if (!currentSelected) return;
+    const nextSelected = remap(currentSelected);
+    if (!nextSelected || nextSelected === currentSelected) return;
+    selectedIdRef.current = nextSelected;
+    setSelectedId(nextSelected);
+    const fileName = nextSelected.split(/[\\/]/).pop() ?? nextSelected;
+    const displayTitle = fileName.replace(/\.(md|markdown|txt)$/i, "");
+    titleValueRef.current = displayTitle;
+    setTitle(displayTitle);
+  }, []);
+
+  const handleExplorerEntryDeleted = useCallback(
+    (deletedPath: string) => {
+      const normalize = (value: string) => value.replace(/\\/g, "/");
+      const deletedBase = normalize(deletedPath);
+      const isDeleted = (value: string) => {
+        const normalized = normalize(value);
+        return normalized === deletedBase || normalized.startsWith(`${deletedBase}/`);
+      };
+      setExternalFiles((current) => current.filter((file) => !isDeleted(file.filePath)));
+      const currentSelected = selectedIdRef.current;
+      if (currentSelected && isDeleted(currentSelected)) {
+        clearCurrentNote();
+      }
+    },
+    [clearCurrentNote],
+  );
+
+  const editorActive = Boolean(selectedId) && (viewMode === "edit" || viewMode === "split");
+
+  const handleEditorFontZoom = useCallback(
+    (direction: 1 | -1) => {
+      const config = settingsConfigRef.current;
+      if (!config) return;
+      const currentSize = config.fontSize ?? 14;
+      const nextSize = clampEditorFontSize(currentSize + direction);
+      if (nextSize === currentSize) return;
+      const nextConfig = { ...config, fontSize: nextSize };
+      // 连续滚轮事件可能在 React 提交前连续到达，先同步 ref 避免丢失缩放步进
+      settingsConfigRef.current = nextConfig;
+      handleSettingsChange(nextConfig);
+    },
+    [handleSettingsChange],
+  );
+
+  const ctrlWheelZoom = settingsConfig?.ctrlWheelZoom ?? true;
+  useCtrlWheelZoom(contentRef, editorActive, ctrlWheelZoom, handleEditorFontZoom, viewMode);
+
+  const smoothCaretAnimation = settingsConfig?.smoothCaretAnimation ?? true;
+  const smoothCursorBlinking = settingsConfig?.smoothCursorBlinking ?? true;
+  useSmoothCaret(
+    contentRef,
+    content,
+    editorActive,
+    smoothCaretAnimation || smoothCursorBlinking,
+    smoothCaretAnimation,
+    smoothCursorBlinking,
+    `${viewMode}:${settingsConfig?.fontSize ?? 14}:${settingsConfig?.editorFontMode ?? "default"}:${settingsConfig?.customFontPath ?? ""}`,
   );
 
   const handleCloseSettings = useCallback(() => {
@@ -2308,8 +2499,17 @@ export function MainWindow({
                 </div>
               )}
 
-              <div className="flex-1 overflow-y-auto px-2 pb-2">
+              <div data-smooth-scroll="true" className="flex-1 overflow-y-auto px-2 pb-2">
                 <div className="space-y-0.5">
+                  <ExplorerPanel
+                    rootPath={settingsConfig?.explorerRootPath ?? ""}
+                    selectedPath={selectedId}
+                    onChooseRoot={() => void handleChooseExplorerRoot()}
+                    onClearRoot={handleClearExplorerRoot}
+                    onOpenTextFile={handleOpenExplorerFile}
+                    onEntryMoved={handleExplorerEntryMoved}
+                    onEntryDeleted={handleExplorerEntryDeleted}
+                  />
                   {externalFiles.length > 0 && (
                     <>
                       <div className="px-3 py-1.5 text-[10px] text-ink-ghost/50 font-mono tracking-wider uppercase">
@@ -2880,12 +3080,14 @@ export function MainWindow({
               className="animate-note-enter px-6 pt-4 pb-2 shrink-0 border-b border-paper-deep/15"
             >
               <input
+                ref={titleInputRef}
                 type="text"
                 value={title}
                 onChange={(event) => {
                   setTitle(event.target.value);
                   markDirty();
                 }}
+                onBlur={handleEditorBlur}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
                     event.preventDefault();
@@ -2971,19 +3173,21 @@ export function MainWindow({
                         <textarea
                           ref={contentRef}
                           data-tab-indent="true"
+                          data-smooth-scroll="true"
                           value={content}
                           onChange={(event) => {
                             setContent(event.target.value);
                             markDirty();
                           }}
+                          onBlur={handleEditorBlur}
                           onPaste={imagePasteHandler}
                           onDrop={imageDropHandler}
                           onDragOver={imageDragOverHandler}
                           onScroll={handleEditorScroll}
-                          className="w-full h-full leading-[1.9] text-ink-soft font-body placeholder:text-ink-ghost/40"
+                          className="w-full h-full leading-[1.9] text-ink-soft editor-font placeholder:text-ink-ghost/40"
                           style={{
                             fontSize: `${settingsConfig?.fontSize ?? 14}px`,
-                            tabSize: `var(--tab-indent-size, 2)`,
+                            tabSize: `var(--tab-indent-size, 4)`,
                           }}
                           placeholder={t("main.editor.contentPlaceholder", {
                             defaultValue: "开始写作……",
@@ -3026,6 +3230,7 @@ export function MainWindow({
                       )}
                       <div
                         ref={previewScrollRef}
+                        data-smooth-scroll="true"
                         onScroll={handlePreviewScroll}
                         className={`flex-1 overflow-y-auto px-6 pb-6 ${
                           viewMode === "preview" ? "pt-3" : "pt-1"

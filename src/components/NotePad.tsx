@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { MouseEvent } from "react";
+import type { FocusEvent, MouseEvent } from "react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { createNote, getErrorMessage, getNote, listNotes, updateNote } from "../features/notes/api";
@@ -24,13 +24,16 @@ import {
   startCurrentWindowResize,
 } from "../features/windows/controls";
 import type { ResizeDirection } from "../features/windows/controls";
-import { getConfig } from "../features/settings/api";
+import { getConfig, saveConfig } from "../features/settings/api";
 import {
   DEFAULT_TILE_COLOR,
   normalizeTileColor,
   resolveTileColor,
 } from "../features/settings/tileColor";
-import type { TileColorMode } from "../features/settings/types";
+import type { AppConfig, TileColorMode } from "../features/settings/types";
+import { normalizeContentForSaveWithSelection } from "../features/editor/contentNormalization";
+import { clampEditorFontSize, useCtrlWheelZoom } from "../features/editor/editorZoom";
+import { useSmoothCaret } from "../features/editor/useSmoothCaret";
 import {
   shouldEnterPadFromTileOnDoubleClick,
   shouldReturnToTileAfterManualSave,
@@ -140,12 +143,18 @@ export function NotePad({
   const [tileRenderMarkdown, setTileRenderMarkdown] = useState(false);
   const [tileDoubleClickToEdit, setTileDoubleClickToEdit] = useState(false);
   const [tileSaveReturnsToPin, setTileSaveReturnsToPin] = useState(false);
+  const [smoothCaretAnimation, setSmoothCaretAnimation] = useState(true);
+  const [smoothCursorBlinking, setSmoothCursorBlinking] = useState(true);
+  const [ctrlWheelZoom, setCtrlWheelZoom] = useState(true);
+  const [editorFontKey, setEditorFontKey] = useState("default:");
   const [tileColor, setTileColor] = useState(() =>
     resolveTileColor("system", normalizeTileColor(initialTileColor)),
   );
   const [isExiting, setIsExiting] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLTextAreaElement>(null);
+  const configRef = useRef<AppConfig | null>(null);
+  const configSaveTimerRef = useRef<number | undefined>(undefined);
   const tileDragIntentRef = useRef<{ x: number; y: number } | null>(null);
   const windowLabelRef = useRef("");
   const statusRef = useRef<NotePadStatus>("empty");
@@ -153,6 +162,11 @@ export function NotePad({
   contentValueRef.current = content;
   const titleValueRef = useRef(title);
   titleValueRef.current = title;
+  const editingNoteIdRef = useRef(editingNoteId);
+  editingNoteIdRef.current = editingNoteId;
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
+  const noteSaveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   const tileColorModeRef = useRef(tileColorMode);
   tileColorModeRef.current = tileColorMode;
   const tileColorRawRef = useRef(tileColorRaw);
@@ -209,8 +223,15 @@ export function NotePad({
       try {
         const [loadedConfig] = await Promise.all([getConfig(), refreshNotes()]);
         if (!cancelled) {
+          configRef.current = loadedConfig;
           setNoteSurfaceAutoSave(loadedConfig.noteSurfaceAutoSave);
           setSurfaceFontSize(loadedConfig.surfaceFontSize ?? 14);
+          setSmoothCaretAnimation(loadedConfig.smoothCaretAnimation ?? true);
+          setSmoothCursorBlinking(loadedConfig.smoothCursorBlinking ?? true);
+          setCtrlWheelZoom(loadedConfig.ctrlWheelZoom ?? true);
+          setEditorFontKey(
+            `${loadedConfig.editorFontMode ?? "default"}:${loadedConfig.customFontPath ?? ""}`,
+          );
           setTileRenderMarkdown(loadedConfig.tileRenderMarkdown ?? false);
           setTileDoubleClickToEdit(loadedConfig.tileDoubleClickToEdit ?? false);
           setTileSaveReturnsToPin(loadedConfig.tileSaveReturnsToPin ?? false);
@@ -263,29 +284,34 @@ export function NotePad({
   }, []);
 
   useEffect(() => {
-    const unlisten = listen<{
-      tileColor?: string;
-      tileColorMode?: TileColorMode;
-      surfaceFontSize?: number;
-      tileRenderMarkdown?: boolean;
-      tileDoubleClickToEdit?: boolean;
-      tileSaveReturnsToPin?: boolean;
-      noteSurfaceAutoSave?: boolean;
-    }>("config-changed", (event) => {
-      const mode = event.payload.tileColorMode ?? tileColorModeRef.current;
-      const raw = event.payload.tileColor ?? tileColorRawRef.current;
+    const unlisten = listen<Partial<AppConfig>>("config-changed", (event) => {
+      const payload = event.payload;
+      configRef.current = configRef.current
+        ? { ...configRef.current, ...payload }
+        : (payload as AppConfig);
+      const mode = payload.tileColorMode ?? tileColorModeRef.current;
+      const raw = payload.tileColor ?? tileColorRawRef.current;
       setTileColorMode(mode);
       setTileColorRaw(normalizeTileColor(raw));
       setTileColor(resolveTileColor(mode, raw));
-      if (event.payload.surfaceFontSize != null) setSurfaceFontSize(event.payload.surfaceFontSize);
-      if (event.payload.tileRenderMarkdown != null)
-        setTileRenderMarkdown(event.payload.tileRenderMarkdown);
-      if (event.payload.tileDoubleClickToEdit != null)
-        setTileDoubleClickToEdit(event.payload.tileDoubleClickToEdit);
-      if (event.payload.tileSaveReturnsToPin != null)
-        setTileSaveReturnsToPin(event.payload.tileSaveReturnsToPin);
-      if (event.payload.noteSurfaceAutoSave != null)
-        setNoteSurfaceAutoSave(event.payload.noteSurfaceAutoSave);
+      if (payload.surfaceFontSize != null) setSurfaceFontSize(payload.surfaceFontSize);
+      if (payload.tileRenderMarkdown != null) setTileRenderMarkdown(payload.tileRenderMarkdown);
+      if (payload.tileDoubleClickToEdit != null)
+        setTileDoubleClickToEdit(payload.tileDoubleClickToEdit);
+      if (payload.tileSaveReturnsToPin != null)
+        setTileSaveReturnsToPin(payload.tileSaveReturnsToPin);
+      if (payload.noteSurfaceAutoSave != null) setNoteSurfaceAutoSave(payload.noteSurfaceAutoSave);
+      if (payload.smoothCaretAnimation != null)
+        setSmoothCaretAnimation(payload.smoothCaretAnimation);
+      if (payload.smoothCursorBlinking != null)
+        setSmoothCursorBlinking(payload.smoothCursorBlinking);
+      if (payload.ctrlWheelZoom != null) setCtrlWheelZoom(payload.ctrlWheelZoom);
+      if (payload.editorFontMode != null || payload.customFontPath != null) {
+        const current = configRef.current;
+        setEditorFontKey(
+          `${current?.editorFontMode ?? "default"}:${current?.customFontPath ?? ""}`,
+        );
+      }
     });
     return () => {
       void unlisten.then((fn) => fn());
@@ -336,26 +362,68 @@ export function NotePad({
     };
   }, [refreshNotes]);
 
-  const saveNote = useCallback(async () => {
-    const existingCategory = notes.find((n) => n.id === editingNoteId)?.category ?? "";
-    const request = { title, content, category: existingCategory };
-    const note = editingNoteId
-      ? await updateNote(editingNoteId, request)
-      : await createNote(request);
+  const saveNote = useCallback(() => {
+    const run = noteSaveQueueRef.current.then(async () => {
+      const currentEditingId = editingNoteIdRef.current;
+      const currentTitle = titleValueRef.current;
+      const currentContent = contentValueRef.current;
+      const existingCategory =
+        notesRef.current.find((n) => n.id === currentEditingId)?.category ?? "";
+      const config = configRef.current;
+      const textarea = contentRef.current;
+      const selectionStart =
+        textarea && contentValueRef.current === currentContent
+          ? textarea.selectionStart
+          : currentContent.length;
+      const selectionEnd =
+        textarea && contentValueRef.current === currentContent
+          ? textarea.selectionEnd
+          : currentContent.length;
+      const normalized = normalizeContentForSaveWithSelection(
+        currentContent,
+        selectionStart,
+        selectionEnd,
+        {
+          trimTrailingWhitespace: config?.trimTrailingWhitespace ?? true,
+          insertFinalNewline: config?.insertFinalNewline ?? true,
+        },
+      );
+      const contentToSave = normalized.content;
+      const request = { title: currentTitle, content: contentToSave, category: existingCategory };
+      const note = currentEditingId
+        ? await updateNote(currentEditingId, request)
+        : await createNote(request);
 
-    setEditingNoteId(note.id);
-    setNotes((current) => {
-      const metadata = metadataFromNote(note);
-      const exists = current.some((item) => item.id === note.id);
-      const next = exists
-        ? current.map((item) => (item.id === note.id ? metadata : item))
-        : [metadata, ...current];
-      return [...next].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+      editingNoteIdRef.current = note.id;
+      setEditingNoteId(note.id);
+      setNotes((current) => {
+        const metadata = metadataFromNote(note);
+        const exists = current.some((item) => item.id === note.id);
+        const next = exists
+          ? current.map((item) => (item.id === note.id ? metadata : item))
+          : [metadata, ...current];
+        return [...next].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+      });
+      if (normalized.changed && contentValueRef.current === currentContent) {
+        contentValueRef.current = contentToSave;
+        setContent(contentToSave);
+        window.requestAnimationFrame(() => {
+          const currentTextarea = contentRef.current;
+          if (!currentTextarea || contentValueRef.current !== contentToSave) return;
+          currentTextarea.setSelectionRange(
+            Math.min(normalized.selectionStart, contentToSave.length),
+            Math.min(normalized.selectionEnd, contentToSave.length),
+          );
+        });
+      }
+      const contentChanged =
+        contentValueRef.current !== contentToSave || titleValueRef.current !== currentTitle;
+      setStatus(contentChanged ? "dirty" : "saved");
+      return note;
     });
-    const contentChanged = contentValueRef.current !== content || titleValueRef.current !== title;
-    setStatus(contentChanged ? "dirty" : "saved");
-    return note;
-  }, [content, editingNoteId, notes, title]);
+    noteSaveQueueRef.current = run.catch(() => undefined);
+    return run;
+  }, []);
 
   // 通过 ref 持有最新的 saveNote，让下方的 Tauri 监听只注册一次，
   // 避免每次输入（content 变化）都注销再重注册事件监听
@@ -501,6 +569,60 @@ export function NotePad({
   // 避免回调依赖 content 导致每次输入都重绑监听
   const handleSaveRef = useRef(handleSave);
   handleSaveRef.current = handleSave;
+
+  const editorActive = mode === "new" && surfaceMode === "pad";
+
+  const handleSurfaceFontZoom = useCallback((direction: 1 | -1) => {
+    const current = configRef.current;
+    if (!current) return;
+    const currentSize = current.surfaceFontSize ?? 14;
+    const nextSize = clampEditorFontSize(currentSize + direction);
+    if (nextSize === currentSize) return;
+    const nextConfig = { ...current, surfaceFontSize: nextSize };
+    configRef.current = nextConfig;
+    setSurfaceFontSize(nextSize);
+    if (configSaveTimerRef.current !== undefined) {
+      window.clearTimeout(configSaveTimerRef.current);
+    }
+    configSaveTimerRef.current = window.setTimeout(() => {
+      configSaveTimerRef.current = undefined;
+      void saveConfig(nextConfig).catch((error) => showToast(getErrorMessage(error)));
+    }, 250);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (configSaveTimerRef.current !== undefined) {
+        window.clearTimeout(configSaveTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  useCtrlWheelZoom(contentRef, editorActive, ctrlWheelZoom, handleSurfaceFontZoom);
+  useSmoothCaret(
+    contentRef,
+    content,
+    editorActive,
+    smoothCaretAnimation || smoothCursorBlinking,
+    smoothCaretAnimation,
+    smoothCursorBlinking,
+    `${surfaceFontSize}:${editorFontKey}`,
+  );
+
+  const handleEditorBlur = useCallback((event: FocusEvent<HTMLElement>) => {
+    const nextFocus = event.relatedTarget as Node | null;
+    if (nextFocus && (nextFocus === contentRef.current || nextFocus === titleRef.current)) {
+      return;
+    }
+    window.setTimeout(() => {
+      if (!document.hasFocus() || document.visibilityState === "hidden") return;
+      const config = configRef.current;
+      if (!config?.autoSaveOnFocusChange) return;
+      if (statusRef.current !== "dirty") return;
+      void handleSaveRef.current({ isAutoSave: true });
+    }, 0);
+  }, []);
 
   const clearPendingTileDrag = useCallback(() => {
     tileDragIntentRef.current = null;
@@ -860,6 +982,7 @@ export function NotePad({
                     setTitle(event.target.value);
                     setStatus("dirty");
                   }}
+                  onBlur={handleEditorBlur}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === "ArrowDown") {
                       event.preventDefault();
@@ -874,11 +997,13 @@ export function NotePad({
                 <textarea
                   ref={contentRef}
                   data-tab-indent="true"
+                  data-smooth-scroll="true"
                   value={content}
                   onChange={(event) => {
                     setContent(event.target.value);
                     setStatus("dirty");
                   }}
+                  onBlur={handleEditorBlur}
                   onPaste={imagePasteHandler}
                   onDrop={imageDropHandler}
                   onDragOver={imageDragOverHandler}
@@ -895,8 +1020,8 @@ export function NotePad({
                     }
                   }}
                   placeholder={t("notepad.placeholder.content", { defaultValue: "写点什么……" })}
-                  className="w-full flex-1 min-h-0 pb-2 leading-relaxed text-ink-soft font-body placeholder:text-ink-ghost/50"
-                  style={{ fontSize: `${surfaceFontSize}px`, tabSize: `var(--tab-indent-size, 2)` }}
+                  className="w-full flex-1 min-h-0 pb-2 leading-relaxed text-ink-soft editor-font placeholder:text-ink-ghost/50"
+                  style={{ fontSize: `${surfaceFontSize}px`, tabSize: `var(--tab-indent-size, 4)` }}
                 />
 
                 <div className="flex items-center justify-between mt-auto pt-2 border-t border-paper-deep/30 shrink-0">

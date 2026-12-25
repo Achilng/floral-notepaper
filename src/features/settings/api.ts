@@ -43,6 +43,16 @@ export async function chooseBackgroundImage(): Promise<string | null> {
   return typeof path === "string" ? path : null;
 }
 
+export async function chooseCustomFont(): Promise<string | null> {
+  const path = await open({
+    directory: false,
+    multiple: false,
+    filters: [{ name: "Fonts", extensions: ["ttf", "otf", "woff", "woff2"] }],
+  });
+
+  return typeof path === "string" ? path : null;
+}
+
 export function normalizeViewMode(value: string): ViewMode {
   if (value === "edit" || value === "split" || value === "preview") {
     return value;

@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   checkGlobalShortcut,
+  chooseCustomFont,
   chooseDataDirectory,
   getConfig,
   normalizeViewMode,
@@ -42,7 +43,7 @@ describe("settings api", () => {
       theme: "light",
       fontSize: 14,
       surfaceFontSize: 14,
-      tabIndentSize: 2,
+      tabIndentSize: 4,
       externalFileAutoSave: true,
       rememberSurfaceSize: true,
       tileCtrlClose: true,
@@ -52,6 +53,16 @@ describe("settings api", () => {
       tileRenderMarkdown: false,
       renderHtmlMarkdown: false,
       splitScrollSync: true,
+      autoSaveOnFocusChange: false,
+      trimTrailingWhitespace: true,
+      insertFinalNewline: true,
+      smoothScrolling: true,
+      smoothCaretAnimation: true,
+      smoothCursorBlinking: true,
+      ctrlWheelZoom: true,
+      editorFontMode: "default",
+      customFontPath: "",
+      explorerRootPath: "",
       openAtCursor: true,
     };
     mockedInvoke.mockResolvedValue(config);
@@ -86,6 +97,16 @@ describe("settings api", () => {
       tileRenderMarkdown: false,
       renderHtmlMarkdown: false,
       splitScrollSync: true,
+      autoSaveOnFocusChange: true,
+      trimTrailingWhitespace: false,
+      insertFinalNewline: false,
+      smoothScrolling: false,
+      smoothCaretAnimation: false,
+      smoothCursorBlinking: false,
+      ctrlWheelZoom: false,
+      editorFontMode: "custom",
+      customFontPath: "D:\\fonts\\custom.ttf",
+      explorerRootPath: "",
       openAtCursor: true,
     };
     mockedInvoke.mockResolvedValue(config);
@@ -132,5 +153,17 @@ describe("settings api", () => {
     mockedOpen.mockResolvedValue(null);
 
     await expect(chooseDataDirectory()).resolves.toBeNull();
+  });
+
+  test("chooses a custom font file through the file picker", async () => {
+    mockedOpen.mockResolvedValue("D:\\fonts\\LXGWWenKai.ttf");
+
+    await expect(chooseCustomFont()).resolves.toBe("D:\\fonts\\LXGWWenKai.ttf");
+
+    expect(open).toHaveBeenCalledWith({
+      directory: false,
+      multiple: false,
+      filters: [{ name: "Fonts", extensions: ["ttf", "otf", "woff", "woff2"] }],
+    });
   });
 });

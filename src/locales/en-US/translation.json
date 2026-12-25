@@ -437,9 +437,48 @@
         "contain": "Contain",
         "repeat": "Repeat"
       }
-    }
+    },
+    "editorFont": {
+      "label": "Editor font",
+      "default": "Default",
+      "serif": "Source Han Serif",
+      "custom": "Custom font",
+      "choose": "Choose Font",
+      "clear": "Clear",
+      "none": "No font file selected",
+      "preview": "花笺 · The quick brown fox"
+    },
+    "editorExperience": {
+      "label": "Editor experience"
+    },
+    "smoothScrolling": "Smooth scrolling",
+    "smoothCaretAnimation": "Smooth caret movement",
+    "smoothCursorBlinking": "Smooth caret blinking",
+    "autoSaveOnFocusChange": "Auto-save when editor loses focus",
+    "trimTrailingWhitespace": "Trim trailing whitespace on save",
+    "insertFinalNewline": "Insert final newline on save",
+    "ctrlWheelZoom": "Ctrl+wheel zoom font size"
   },
   "tile": {
     "empty": "Empty"
+  },
+  "explorer": {
+    "title": "Explorer",
+    "chooseRoot": "Choose folder",
+    "changeRoot": "Change folder",
+    "clearRoot": "Clear folder",
+    "emptyHint": "Choose a folder to browse and manage files here",
+    "emptyFolder": "Empty folder",
+    "newFile": "New file",
+    "newFolder": "New folder",
+    "rename": "Rename",
+    "delete": "Delete",
+    "confirmDelete": "Delete \"{{name}}\"? It will be moved to the recycle bin.",
+    "copyPath": "Copy path",
+    "copiedPath": "Path copied",
+    "reveal": "Reveal in file explorer",
+    "refresh": "Refresh",
+    "loading": "Loading…",
+    "namePlaceholder": "Enter name…"
   }
 }

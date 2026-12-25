@@ -19,6 +19,7 @@ const LEGACY_MACOS_GLOBAL_SHORTCUTS: [&str; 5] = [
     "Ctrl+Alt+Space",
 ];
 const MACOS_SHORTCUT_MIGRATION_MARKER: &str = ".macos-shortcut-default-v3";
+const TAB_INDENT_MIGRATION_MARKER: &str = ".tab-indent-default-v4";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -80,6 +81,26 @@ pub struct AppConfig {
     pub render_html_markdown: bool,
     #[serde(default = "default_split_scroll_sync")]
     pub split_scroll_sync: bool,
+    #[serde(default)]
+    pub auto_save_on_focus_change: bool,
+    #[serde(default = "default_trim_trailing_whitespace")]
+    pub trim_trailing_whitespace: bool,
+    #[serde(default = "default_insert_final_newline")]
+    pub insert_final_newline: bool,
+    #[serde(default = "default_smooth_scrolling")]
+    pub smooth_scrolling: bool,
+    #[serde(default = "default_smooth_caret_animation")]
+    pub smooth_caret_animation: bool,
+    #[serde(default = "default_smooth_cursor_blinking")]
+    pub smooth_cursor_blinking: bool,
+    #[serde(default = "default_ctrl_wheel_zoom")]
+    pub ctrl_wheel_zoom: bool,
+    #[serde(default = "default_editor_font_mode")]
+    pub editor_font_mode: String,
+    #[serde(default)]
+    pub custom_font_path: String,
+    #[serde(default)]
+    pub explorer_root_path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface_width: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -142,7 +163,7 @@ pub struct AppError {
 }
 
 impl AppError {
-    fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
+    pub(crate) fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
             code: code.into(),
             message: message.into(),
@@ -322,7 +343,7 @@ fn data_dir_from_notes_dir(notes_dir: &str) -> PathBuf {
     path.to_path_buf()
 }
 
-const DATA_DIR_ITEMS: [&str; 4] = ["metadata.json", "notes", "images", "backgrounds"];
+const DATA_DIR_ITEMS: [&str; 5] = ["metadata.json", "notes", "images", "backgrounds", "fonts"];
 
 // 旧版无论 notesDir 指向哪里，metadata.json、images、backgrounds 都固定存放在旧主目录；
 // 数据目录解析到其他位置时必须一并带走，否则笔记内图片引用全部失效、created_at 丢失
@@ -486,7 +507,7 @@ fn canonical_for_compare(path: &Path) -> PathBuf {
 // the same Recycle Bin semantics when FOF_ALLOWUNDO is set, without activating
 // the failing COM class.
 #[cfg(target_os = "windows")]
-fn recycle_path(path: &Path) -> Result<(), AppError> {
+pub(crate) fn recycle_path(path: &Path) -> Result<(), AppError> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::UI::Shell::{
         SHFileOperationW, FOF_ALLOWUNDO, FOF_NO_UI, FOF_WANTNUKEWARNING, FO_DELETE, SHFILEOPSTRUCTW,
@@ -539,7 +560,7 @@ fn recycle_path(path: &Path) -> Result<(), AppError> {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn recycle_path(path: &Path) -> Result<(), AppError> {
+pub(crate) fn recycle_path(path: &Path) -> Result<(), AppError> {
     trash::delete(path).map_err(|error| {
         AppError::new("trash", format!("移入回收站失败: {error}"))
             .with_detail("path", path.display().to_string())
@@ -694,6 +715,10 @@ impl NoteStore {
         self.config_dir.join("config.json")
     }
 
+    fn tab_indent_migration_path(&self) -> PathBuf {
+        self.config_dir.join(TAB_INDENT_MIGRATION_MARKER)
+    }
+
     #[cfg(target_os = "macos")]
     fn macos_shortcut_migration_path(&self) -> PathBuf {
         self.config_dir.join(MACOS_SHORTCUT_MIGRATION_MARKER)
@@ -718,7 +743,17 @@ impl NoteStore {
         self.migrate_data_dir_if_relocated(&mut config);
         config.data_dir = Some(self.data_dir.to_string_lossy().to_string());
         config.tab_indent_size = config.tab_indent_size.clamp(1, 8);
+        config.editor_font_mode = normalize_editor_font_mode(&config.editor_font_mode);
+        config.explorer_root_path = config.explorer_root_path.trim().to_string();
+        let needs_tab_indent_migration = !self.tab_indent_migration_path().exists();
+        if needs_tab_indent_migration && config.tab_indent_size == 2 {
+            // 旧版本默认缩进为 2；仅在首次升级时迁移为新默认 4，之后用户手动设为 2 不再覆盖
+            config.tab_indent_size = 4;
+        }
         write_json_atomic(&path, &config)?;
+        if needs_tab_indent_migration {
+            let _ = fs::write(self.tab_indent_migration_path(), "");
+        }
         fs::create_dir_all(self.data_dir.join("notes"))?;
         if self.migrate_macos_shortcut_default(&mut config)? {
             write_json_atomic(&path, &config)?;
@@ -730,8 +765,11 @@ impl NoteStore {
         self.ensure_config_dir()?;
         config.data_dir = Some(self.data_dir.to_string_lossy().to_string());
         config.tab_indent_size = config.tab_indent_size.clamp(1, 8);
+        config.editor_font_mode = normalize_editor_font_mode(&config.editor_font_mode);
+        config.explorer_root_path = config.explorer_root_path.trim().to_string();
         is_safe_data_dir(&self.data_dir)?;
         fs::create_dir_all(self.data_dir.join("notes"))?;
+        let _ = fs::write(self.tab_indent_migration_path(), "");
         write_json_atomic(&self.config_path(), &config)?;
         Ok(config)
     }
@@ -1159,6 +1197,16 @@ impl NoteStore {
             tile_render_markdown: false,
             render_html_markdown: false,
             split_scroll_sync: true,
+            auto_save_on_focus_change: false,
+            trim_trailing_whitespace: default_trim_trailing_whitespace(),
+            insert_final_newline: default_insert_final_newline(),
+            smooth_scrolling: default_smooth_scrolling(),
+            smooth_caret_animation: default_smooth_caret_animation(),
+            smooth_cursor_blinking: default_smooth_cursor_blinking(),
+            ctrl_wheel_zoom: default_ctrl_wheel_zoom(),
+            editor_font_mode: default_editor_font_mode(),
+            custom_font_path: String::new(),
+            explorer_root_path: String::new(),
             surface_width: None,
             surface_height: None,
             toggle_visibility_shortcut: default_toggle_visibility_shortcut(),
@@ -1220,6 +1268,8 @@ impl NoteStore {
 
             config.background_image_path =
                 remap_path_prefix(&config.background_image_path, old_dir, &resolved_data_dir);
+            config.custom_font_path =
+                remap_path_prefix(&config.custom_font_path, old_dir, &resolved_data_dir);
             config.data_dir = Some(resolved_data_dir.to_string_lossy().to_string());
             config.notes_dir = None;
             config.last_known_base_dir = None;
@@ -1477,6 +1527,8 @@ impl NoteStore {
         let mut config = new_store.load_config()?;
         config.background_image_path =
             remap_path_prefix(&config.background_image_path, &self.data_dir, new_data_dir);
+        config.custom_font_path =
+            remap_path_prefix(&config.custom_font_path, &self.data_dir, new_data_dir);
         config.data_dir = Some(new_data_dir.to_string_lossy().to_string());
         new_store.save_config(config)?;
 
@@ -1545,6 +1597,8 @@ impl NoteStore {
         }
         config.background_image_path =
             remap_path_prefix(&config.background_image_path, &old_dir, &self.data_dir);
+        config.custom_font_path =
+            remap_path_prefix(&config.custom_font_path, &old_dir, &self.data_dir);
     }
 
     // 新数据目录是否已有用户数据（config.json 不算，它属于配置目录、且可能与数据目录重合）
@@ -1558,7 +1612,10 @@ impl NoteStore {
             let Some(name) = file_name.to_str() else {
                 return Ok(true);
             };
-            if name == "config.json" || name == MACOS_SHORTCUT_MIGRATION_MARKER {
+            if name == "config.json"
+                || name == MACOS_SHORTCUT_MIGRATION_MARKER
+                || name == TAB_INDENT_MIGRATION_MARKER
+            {
                 continue;
             }
             return Ok(true);
@@ -1701,11 +1758,46 @@ fn default_surface_font_size() -> u32 {
 }
 
 fn default_tab_indent_size() -> u32 {
-    2
+    4
 }
 
 fn default_external_file_auto_save() -> bool {
     true
+}
+
+fn default_trim_trailing_whitespace() -> bool {
+    true
+}
+
+fn default_insert_final_newline() -> bool {
+    true
+}
+
+fn default_smooth_scrolling() -> bool {
+    true
+}
+
+fn default_smooth_caret_animation() -> bool {
+    true
+}
+
+fn default_smooth_cursor_blinking() -> bool {
+    true
+}
+
+fn default_ctrl_wheel_zoom() -> bool {
+    true
+}
+
+fn default_editor_font_mode() -> String {
+    "default".into()
+}
+
+fn normalize_editor_font_mode(mode: &str) -> String {
+    match mode {
+        "serif" | "custom" => mode.to_string(),
+        _ => default_editor_font_mode(),
+    }
 }
 
 fn default_background_fit() -> String {
@@ -1886,6 +1978,17 @@ mod tests {
         assert!(!default_config.tile_save_returns_to_pin);
         assert_eq!(default_config.theme, "system");
         assert_eq!(default_config.locale, "zh-CN");
+        assert_eq!(default_config.tab_indent_size, 4);
+        assert!(!default_config.auto_save_on_focus_change);
+        assert!(default_config.trim_trailing_whitespace);
+        assert!(default_config.insert_final_newline);
+        assert!(default_config.smooth_scrolling);
+        assert!(default_config.smooth_caret_animation);
+        assert!(default_config.smooth_cursor_blinking);
+        assert!(default_config.ctrl_wheel_zoom);
+        assert_eq!(default_config.editor_font_mode, "default");
+        assert_eq!(default_config.custom_font_path, "");
+        assert_eq!(default_config.explorer_root_path, "");
         assert_eq!(
             default_config.data_dir.as_deref(),
             Some(store.data_dir().to_string_lossy().as_ref())
@@ -1921,6 +2024,16 @@ mod tests {
             tile_render_markdown: false,
             render_html_markdown: false,
             split_scroll_sync: true,
+            auto_save_on_focus_change: true,
+            trim_trailing_whitespace: false,
+            insert_final_newline: false,
+            smooth_scrolling: false,
+            smooth_caret_animation: false,
+            smooth_cursor_blinking: false,
+            ctrl_wheel_zoom: false,
+            editor_font_mode: "custom".into(),
+            custom_font_path: "D:\\fonts\\custom.ttf".into(),
+            explorer_root_path: String::new(),
             surface_width: None,
             surface_height: None,
             toggle_visibility_shortcut: String::new(),
@@ -1958,6 +2071,26 @@ mod tests {
     }
 
     #[test]
+    fn migrates_legacy_tab_indent_default_to_four_once() {
+        let store = test_store("tab-indent-migration");
+        fs::create_dir_all(store.config_dir.as_path()).expect("create config dir");
+        fs::write(
+            store.config_path(),
+            r#"{"globalShortcut":"Ctrl+Space","closeToTray":true,"autostart":false,"defaultViewMode":"split","tabIndentSize":2}"#,
+        )
+        .expect("write legacy config");
+
+        let loaded = store.load_config().expect("load legacy config");
+        assert_eq!(loaded.tab_indent_size, 4);
+
+        let mut explicit = loaded.clone();
+        explicit.tab_indent_size = 2;
+        store.save_config(explicit).expect("save explicit config");
+        let reloaded = store.load_config().expect("reload config");
+        assert_eq!(reloaded.tab_indent_size, 2);
+    }
+
+    #[test]
     fn loads_legacy_config_with_note_surface_auto_save_enabled() {
         let store = test_store("legacy-config");
         let notes_dir = store.data_dir().join("notes");
@@ -1989,6 +2122,11 @@ mod tests {
         assert_eq!(loaded.locale, "zh-CN");
         assert_eq!(loaded.font_size, 14);
         assert_eq!(loaded.surface_font_size, 14);
+        assert_eq!(loaded.tab_indent_size, 4);
+        assert!(loaded.trim_trailing_whitespace);
+        assert!(loaded.insert_final_newline);
+        assert!(!loaded.auto_save_on_focus_change);
+        assert_eq!(loaded.editor_font_mode, "default");
     }
 
     fn legacy_config_json(notes_dir: &Path, background_image_path: &str) -> String {
