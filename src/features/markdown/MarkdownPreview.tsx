@@ -12,6 +12,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import type { Components, ExtraProps } from "react-markdown";
 import "katex/dist/katex.min.css";
+import rehypeParagraphSpacing from "./rehypeParagraphSpacing";
 import remarkAlerts from "./remarkAlerts";
 import rehypeTaskLists from "./rehypeTaskLists";
 import { resolveMarkdownImageSrc } from "./imageSrc";
@@ -69,6 +70,9 @@ function extractText(node: React.ReactNode): string {
 interface MarkdownPreviewProps {
   content: string;
   fontSize?: number;
+  lineHeight?: number;
+  paragraphSpacing?: number;
+  preserveBlankLines?: boolean;
   renderHtml?: boolean;
   imageBaseDir?: string;
   onContentChange?: (content: string) => void;
@@ -142,13 +146,21 @@ function AlertIcon({ type }: { type: string }) {
   }
 }
 
+function paragraphStyle(node: ExtraProps["node"]) {
+  const gap = node?.data?.previewGap;
+  if (typeof gap !== "number" && !node?.data?.trimPreviewBottom) return;
+  return {
+    marginTop: typeof gap === "number" ? `${gap}lh` : undefined,
+    marginBottom: node?.data?.trimPreviewBottom ? 0 : undefined,
+  };
+}
+
 function Blockquote({
   children,
   node,
 }: {
   children?: React.ReactNode;
-  node?: { properties?: Record<string, unknown> };
-}) {
+} & ExtraProps) {
   const { t } = useTranslation();
   const alertType =
     ((node?.properties?.dataAlertType || node?.properties?.["data-alert-type"]) as string) ?? "";
@@ -172,7 +184,10 @@ function Blockquote({
     );
   }
   return (
-    <blockquote className="border-l-2 border-bamboo/40 pl-4 my-3 text-ink-soft/80 italic leading-[1.9]">
+    <blockquote
+      style={paragraphStyle(node)}
+      className="border-l-2 border-bamboo/40 pl-4 my-3 text-ink-soft/80 italic leading-[var(--preview-line-height)]"
+    >
       {children}
     </blockquote>
   );
@@ -199,21 +214,27 @@ const staticComponents: Components = {
       {children}
     </h4>
   ),
-  p: ({ children }) => <p className="text-ink-soft leading-[1.9]">{children}</p>,
+  p: ({ children, node }) => (
+    <p style={paragraphStyle(node)} className="text-ink-soft leading-[var(--preview-line-height)]">
+      {children}
+    </p>
+  ),
   strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
   em: ({ children }) => <em className="italic text-bamboo-light">{children}</em>,
   blockquote: Blockquote,
   ul: ({ children }) => (
-    <ul className="ml-4 text-ink-soft leading-[1.9] list-disc list-outside marker:text-bamboo/40">
+    <ul className="ml-4 text-ink-soft leading-[var(--preview-line-height)] list-disc list-outside marker:text-bamboo/40">
       {children}
     </ul>
   ),
   ol: ({ children }) => (
-    <ol className="ml-4 text-ink-soft leading-[1.9] list-decimal list-outside marker:text-bamboo/50 marker:font-mono marker:text-[0.85em]">
+    <ol className="ml-4 text-ink-soft leading-[var(--preview-line-height)] list-decimal list-outside marker:text-bamboo/50 marker:font-mono marker:text-[0.85em]">
       {children}
     </ol>
   ),
-  li: ({ children }) => <li className="text-ink-soft leading-[1.9]">{children}</li>,
+  li: ({ children }) => (
+    <li className="text-ink-soft leading-[var(--preview-line-height)]">{children}</li>
+  ),
   hr: () => (
     <hr className="my-6 border-none h-px bg-gradient-to-r from-transparent via-paper-deep to-transparent" />
   ),
@@ -308,11 +329,20 @@ function TaskCheckbox({
 export function MarkdownPreview({
   content,
   fontSize = 14,
+  lineHeight = 1.9,
+  paragraphSpacing = 0,
+  preserveBlankLines = false,
   renderHtml = false,
   imageBaseDir,
   onContentChange,
 }: MarkdownPreviewProps) {
   const { t } = useTranslation();
+  const plugins = useMemo<Parameters<typeof Markdown>[0]["rehypePlugins"]>(() => {
+    const base = renderHtml ? rehypePluginsWithHtml : rehypePluginsDefault;
+    if (!paragraphSpacing && !preserveBlankLines) return base;
+    return [...(base ?? []), [rehypeParagraphSpacing, paragraphSpacing, preserveBlankLines]];
+  }, [renderHtml, paragraphSpacing, preserveBlankLines]);
+
   const components = useMemo<Components>(
     () => ({
       ...staticComponents,
@@ -344,17 +374,18 @@ export function MarkdownPreview({
           : undefined
       }
     >
-      <div className="font-body markdown-selectable" style={{ fontSize: `${fontSize}px` }}>
+      <div
+        className="font-body markdown-selectable"
+        style={
+          { fontSize: `${fontSize}px`, "--preview-line-height": lineHeight } as React.CSSProperties
+        }
+      >
         {content.trim() ? (
-          <Markdown
-            remarkPlugins={remarkPlugins}
-            rehypePlugins={renderHtml ? rehypePluginsWithHtml : rehypePluginsDefault}
-            components={components}
-          >
+          <Markdown remarkPlugins={remarkPlugins} rehypePlugins={plugins} components={components}>
             {content}
           </Markdown>
         ) : (
-          <p className="text-ink-ghost leading-[1.9]">
+          <p className="text-ink-ghost leading-[var(--preview-line-height)]">
             {t("markdown.emptyHint", { defaultValue: "预览区会显示当前笔记内容" })}
           </p>
         )}

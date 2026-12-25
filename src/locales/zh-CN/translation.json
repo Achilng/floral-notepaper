@@ -230,6 +230,9 @@
     "openAtCursor": "快捷键打开时跟随鼠标位置",
     "quickNoteShortcut": "快捷记录快捷键",
     "rememberSurfaceSize": "记住小窗尺寸",
+    "previewLineHeight": "预览行高（倍）",
+    "previewParagraphSpacing": "预览段落和引用间距（行）",
+    "preserveBlankLines": "保留段落间额外的空行",
     "tabIndentSize": "Tab 缩进宽度",
     "selectFolder": "选择文件夹",
     "shortcut": {

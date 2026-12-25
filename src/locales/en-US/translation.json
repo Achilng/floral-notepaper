@@ -230,6 +230,9 @@
     "openAtCursor": "Open near cursor with shortcut",
     "quickNoteShortcut": "Quick Note shortcut",
     "rememberSurfaceSize": "Remember surface size",
+    "previewLineHeight": "Preview line height",
+    "previewParagraphSpacing": "Preview paragraph and quote spacing (lines)",
+    "preserveBlankLines": "Keep extra blank lines between paragraphs",
     "tabIndentSize": "Tab indent width",
     "selectFolder": "Select Folder",
     "shortcut": {
