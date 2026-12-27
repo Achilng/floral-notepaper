@@ -224,7 +224,8 @@
       "enUS": "English",
       "label": "Language",
       "zhCN": "简体中文",
-      "zhHK": "繁體中文"
+      "zhHK": "繁體中文",
+      "jaJP": "日本語"
     },
     "dataDir": "Data directory",
     "openAtCursor": "Open near cursor with shortcut",

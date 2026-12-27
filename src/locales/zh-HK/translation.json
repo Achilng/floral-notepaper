@@ -224,7 +224,8 @@
       "enUS": "English",
       "label": "語言",
       "zhCN": "簡體中文",
-      "zhHK": "繁體中文"
+      "zhHK": "繁體中文",
+      "jaJP": "日本語"
     },
     "dataDir": "數據目錄",
     "openAtCursor": "快捷鍵開啟時跟隨滑鼠位置",
