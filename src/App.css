@@ -270,6 +270,34 @@ input::placeholder {
   color: var(--color-ink-ghost);
 }
 
+@media (forced-colors: none) {
+  textarea[data-editor-caret]:focus {
+    --caret-cap: radial-gradient(closest-side, currentColor 75%, transparent 120%);
+    caret-color: transparent;
+    background-image:
+      var(--caret-cap), linear-gradient(currentColor, currentColor), var(--caret-cap);
+    background-position:
+      var(--caret-x) var(--caret-y),
+      var(--caret-x) calc(var(--caret-y) + 1px),
+      var(--caret-x) calc(var(--caret-y) + var(--caret-height) - 2px);
+    background-size:
+      2px 2px,
+      2px calc(var(--caret-height) - 2px),
+      2px 2px;
+    background-repeat: no-repeat;
+    background-attachment: local;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: editor-caret-blink 1s step-end infinite;
+    }
+  }
+}
+
+@keyframes editor-caret-blink {
+  50% {
+    background-size: 0 0;
+  }
+}
+
 .markdown-selectable,
 .markdown-selectable * {
   -webkit-user-select: text;

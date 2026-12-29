@@ -16,6 +16,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { exportMarkdownNote, importMarkdownNote } from "../features/importExport/api";
 import { MarkdownPreviewLazy as MarkdownPreview } from "../features/markdown/MarkdownPreviewLazy";
 import { showToast } from "./Toast";
+import { EditorTextarea } from "./EditorTextarea";
 import {
   createScrollSyncMap,
   interpolateScrollOffset,
@@ -2968,7 +2969,7 @@ export function MainWindow({
                       </div>
 
                       <div className="flex-1 overflow-hidden px-5 pb-4">
-                        <textarea
+                        <EditorTextarea
                           ref={contentRef}
                           data-tab-indent="true"
                           value={content}
