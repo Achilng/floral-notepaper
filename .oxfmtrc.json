@@ -1,3 +1,3 @@
 {
-  "ignorePatterns": ["**/*.hbs", ".github/pull_request_template.md"]
+  "ignorePatterns": ["**/*.hbs", ".github/pull_request_template.md", ".cargo-home/**"]
 }
