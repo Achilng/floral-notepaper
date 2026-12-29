@@ -699,6 +699,8 @@ function EditorScreen({
   const lastEditTimeRef = useRef(0);
   const lastCursorRef = useRef(0);
   const strikeGuardRef = useRef(0);
+  const boldGuardRef = useRef(0);
+  const italicGuardRef = useRef(0);
 
   // 统一编辑入口：非 undo/redo 触发时 push undo（连续打字 500ms 合并，按钮 forcePush 不合并）
   const commitEdit = (next: string, opts?: { forcePush?: boolean; cursor?: number }) => {
@@ -756,6 +758,36 @@ function EditorScreen({
     commitEdit(content.slice(0, start) + wrapped + content.slice(end), { forcePush: true });
     // 有选中文本 → 光标移到 wrapped 末尾；没选中 → 光标移到两个 ~~ 之间
     pendingCursorRef.current = selected ? start + wrapped.length : start + 2;
+  };
+
+  const insertBold = () => {
+    const now = Date.now();
+    if (now - boldGuardRef.current < 300) return;
+    boldGuardRef.current = now;
+    const ta = contentRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart ?? 0;
+    const end = ta.selectionEnd ?? start;
+    const selected = content.slice(start, end);
+    const wrapped = `**${selected}**`;
+    commitEdit(content.slice(0, start) + wrapped + content.slice(end), { forcePush: true });
+    // 有选中文本 → 光标移到 wrapped 末尾；没选中 → 光标移到两个 ** 之间
+    pendingCursorRef.current = selected ? start + wrapped.length : start + 2;
+  };
+
+  const insertItalic = () => {
+    const now = Date.now();
+    if (now - italicGuardRef.current < 300) return;
+    italicGuardRef.current = now;
+    const ta = contentRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart ?? 0;
+    const end = ta.selectionEnd ?? start;
+    const selected = content.slice(start, end);
+    const wrapped = `*${selected}*`;
+    commitEdit(content.slice(0, start) + wrapped + content.slice(end), { forcePush: true });
+    // 有选中文本 → 光标移到 wrapped 末尾；没选中 → 光标移到两个 * 之间
+    pendingCursorRef.current = selected ? start + wrapped.length : start + 1;
   };
 
   // 光标所在行的行首位置
@@ -980,6 +1012,22 @@ function EditorScreen({
                 <path d="M21 7v6h-6" />
                 <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" />
               </svg>
+            </button>
+            <button
+              type="button"
+              onClick={insertBold}
+              aria-label={t("main.toolbar.bold", { defaultValue: "粗体" })}
+              className="w-7 h-7 flex items-center justify-center rounded-full text-[13px] font-bold text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/60 transition-all"
+            >
+              B
+            </button>
+            <button
+              type="button"
+              onClick={insertItalic}
+              aria-label={t("main.toolbar.italic", { defaultValue: "斜体" })}
+              className="w-7 h-7 flex items-center justify-center rounded-full text-[13px] italic font-serif text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/60 transition-all"
+            >
+              I
             </button>
             <button
               type="button"
