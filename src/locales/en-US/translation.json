@@ -68,6 +68,17 @@
       "caution": "Caution"
     }
   },
+  "find": {
+    "close": "Close find",
+    "next": "Next",
+    "noMatch": "No matches",
+    "open": "Find",
+    "placeholder": "Find…",
+    "prev": "Previous",
+    "replace": "Replace",
+    "replaceAll": "Replace all",
+    "replacePlaceholder": "Replace with…"
+  },
   "main": {
     "category": {
       "confirmDelete": "Delete \"{{category}}\"?",
@@ -146,6 +157,7 @@
       "italic": "Italic",
       "ol": "Ordered list",
       "quote": "Blockquote",
+      "strikethrough": "Strikethrough",
       "ul": "Unordered list"
     },
     "window": {

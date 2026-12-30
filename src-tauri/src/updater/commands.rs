@@ -10,6 +10,7 @@ use super::{
     ActiveTaskGuard, InstallPrepareState, InstallPrepareWindowStatus, UpdatePaths, UpdateTaskKind,
     UpdaterState,
 };
+#[cfg(desktop)]
 use crate::desktop;
 use crate::services::notes::AppError;
 use chrono::Utc;
@@ -247,6 +248,7 @@ pub async fn update_install(
                 }
             }
             if should_terminate {
+                #[cfg(desktop)]
                 desktop::mark_app_exiting(&app);
                 schedule_force_terminate_self();
             }

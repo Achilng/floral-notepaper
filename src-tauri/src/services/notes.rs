@@ -538,10 +538,18 @@ fn recycle_path(path: &Path) -> Result<(), AppError> {
     Ok(())
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn recycle_path(path: &Path) -> Result<(), AppError> {
     trash::delete(path).map_err(|error| {
         AppError::new("trash", format!("移入回收站失败: {error}"))
+            .with_detail("path", path.display().to_string())
+    })
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn recycle_path(path: &Path) -> Result<(), AppError> {
+    fs::remove_file(path).map_err(|error| {
+        AppError::new("trash", format!("删除失败: {error}"))
             .with_detail("path", path.display().to_string())
     })
 }

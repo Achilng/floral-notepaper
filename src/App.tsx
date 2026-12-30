@@ -1,17 +1,31 @@
-import { useEffect } from "react";
+import { useEffect, lazy, Suspense } from "react";
 import "./App.css";
 import { ContextMenuProvider } from "./components/ContextMenu";
-import { MainWindow } from "./components/MainWindow";
-import { NotePad } from "./components/NotePad";
-import { TileShowcase } from "./components/TileShowcase";
+import { MobileApp } from "./components/MobileApp";
 import { ToastContainer } from "./components/Toast";
 import { tabToIndentListener } from "indent-textarea";
 import { getConfig } from "./features/settings/api";
 import { applyTheme, watchSystemTheme } from "./features/settings/theme";
 import type { AppConfig, ThemeOption } from "./features/settings/types";
+import { isMobilePlatform } from "./features/platform/isMobile";
 import { getInitialRoute } from "./features/windows/windowRoutes";
 import { syncLanguage } from "./locales";
 import { listen } from "@tauri-apps/api/event";
+
+// 桌面多窗口组件按需懒加载：移动端走单屏状态机，不加载这些（内含
+// `#[cfg(desktop)]` 才存在的窗口 command），既控首屏 bundle 也控内存。
+const MainWindow = lazy(() =>
+  import("./components/MainWindow").then((module) => ({ default: module.MainWindow })),
+);
+const NotePad = lazy(() =>
+  import("./components/NotePad").then((module) => ({ default: module.NotePad })),
+);
+const TileShowcase = lazy(() =>
+  import("./components/TileShowcase").then((module) => ({ default: module.TileShowcase })),
+);
+
+// 平台在进程生命周期内不变，导入时判定一次即可。
+const IS_MOBILE = isMobilePlatform();
 
 function App() {
   const route = getInitialRoute();
@@ -81,12 +95,18 @@ function App() {
   return (
     <ContextMenuProvider>
       <div className="app-window-shell h-screen font-body text-ink overflow-hidden">
-        {activeView === "main" ? (
-          <MainWindow />
-        ) : activeView === "notepad" ? (
-          <NotePad initialNoteId={route.noteId} />
+        {IS_MOBILE ? (
+          <MobileApp />
         ) : (
-          <TileShowcase noteId={route.noteId} />
+          <Suspense fallback={null}>
+            {activeView === "main" ? (
+              <MainWindow />
+            ) : activeView === "notepad" ? (
+              <NotePad initialNoteId={route.noteId} />
+            ) : (
+              <TileShowcase noteId={route.noteId} />
+            )}
+          </Suspense>
         )}
         <ToastContainer />
       </div>

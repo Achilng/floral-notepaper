@@ -1,3 +1,4 @@
+#[cfg(desktop)]
 pub mod desktop;
 pub mod json_io;
 pub mod locales;
@@ -52,15 +53,85 @@ fn notes_import_markdown(
     path: String,
     category: Option<String>,
 ) -> Result<Note, AppError> {
-    let note = default_store()?
-        .import_markdown_file(&PathBuf::from(path), &category.unwrap_or_default())?;
+    let category = category.unwrap_or_default();
+    #[cfg(target_os = "android")]
+    let note = if path.starts_with("content://") {
+        import_markdown_from_content_uri(&app, &path, &category)?
+    } else {
+        default_store()?.import_markdown_file(&PathBuf::from(&path), &category)?
+    };
+    #[cfg(not(target_os = "android"))]
+    let note = default_store()?.import_markdown_file(&PathBuf::from(&path), &category)?;
     let _ = app.emit("notes-changed", ());
     Ok(note)
 }
 
 #[tauri::command]
-fn notes_export_markdown(id: String, path: String) -> Result<(), AppError> {
-    default_store()?.export_markdown_file(&id, &PathBuf::from(path))
+fn notes_export_markdown(_app: AppHandle, id: String, path: String) -> Result<(), AppError> {
+    #[cfg(target_os = "android")]
+    if path.starts_with("content://") {
+        return export_markdown_to_content_uri(&_app, &id, &path);
+    }
+    default_store()?.export_markdown_file(&id, &PathBuf::from(&path))
+}
+
+// Android 端 SAF（content:// URI）读写：dialog 插件在 Android 上通过
+// ACTION_GET_CONTENT / ACTION_CREATE_DOCUMENT 返回 content:// URI，std::fs 无法直接
+// 访问。这里借助 tauri-plugin-fs 的 FsExt，把 content:// URI 经 ContentResolver
+// （getFileDescriptor）解析成可读写的 fd，与桌面端 std::fs 路径解耦。
+#[cfg(target_os = "android")]
+fn import_markdown_from_content_uri(
+    app: &AppHandle,
+    uri: &str,
+    category: &str,
+) -> Result<Note, AppError> {
+    use std::str::FromStr;
+    use tauri_plugin_fs::FsExt;
+
+    let content = app.fs().read_to_string(
+        tauri_plugin_fs::FilePath::from_str(uri).expect("FilePath::from_str is infallible"),
+    )?;
+
+    default_store()?.create_note(SaveNoteRequest {
+        title: imported_markdown_title_from_content(&content),
+        content,
+        category: category.to_string(),
+    })
+}
+
+#[cfg(target_os = "android")]
+fn imported_markdown_title_from_content(content: &str) -> String {
+    let first_line = content.lines().next().unwrap_or_default();
+    let first_line = first_line.trim_start_matches('\u{feff}').trim_start();
+
+    if let Some(title) = first_line
+        .strip_prefix("# ")
+        .map(str::trim)
+        .filter(|title| !title.is_empty())
+    {
+        return title.to_string();
+    }
+
+    // content:// URI 不含可读文件名，无法像桌面端那样用 file_stem 兜底
+    "导入笔记".to_string()
+}
+
+#[cfg(target_os = "android")]
+fn export_markdown_to_content_uri(app: &AppHandle, id: &str, uri: &str) -> Result<(), AppError> {
+    use std::str::FromStr;
+    use tauri_plugin_fs::FsExt;
+
+    let content = default_store()?.read_note(id)?.content;
+    let file_path =
+        tauri_plugin_fs::FilePath::from_str(uri).expect("FilePath::from_str is infallible");
+
+    let mut options = tauri_plugin_fs::OpenOptions::new();
+    options.write(true);
+    options.truncate(true);
+
+    let mut file = app.fs().open(file_path, options)?;
+    file.write_all(content.as_bytes())?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -245,6 +316,7 @@ fn copy_background_image(_app: AppHandle, source_path: String) -> Result<String,
     })
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn config_save(app: AppHandle, config: AppConfig) -> Result<AppConfig, AppError> {
     let store = default_store()?;
@@ -282,6 +354,7 @@ fn config_migrate_data_dir(app: AppHandle, new_data_dir: String) -> Result<AppCo
     Ok(config)
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn global_shortcut_check(
     app: AppHandle,
@@ -290,6 +363,7 @@ fn global_shortcut_check(
     desktop::check_global_shortcut(&app, &shortcut)
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn start_shortcut_recording(app: AppHandle) -> Result<(), AppError> {
     desktop::start_shortcut_recording(&app).map_err(|error| AppError {
@@ -299,6 +373,7 @@ fn start_shortcut_recording(app: AppHandle) -> Result<(), AppError> {
     })
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn stop_shortcut_recording(app: AppHandle) -> Result<(), AppError> {
     desktop::stop_shortcut_recording(&app).map_err(|error| AppError {
@@ -308,6 +383,7 @@ fn stop_shortcut_recording(app: AppHandle) -> Result<(), AppError> {
     })
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn open_notepad_window(
     app: AppHandle,
@@ -317,6 +393,7 @@ async fn open_notepad_window(
     desktop::open_notepad_window(app, note_id, bounds).await
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn recycle_notepad_window(app: AppHandle, label: String) -> Result<(), AppError> {
     desktop::recycle_notepad_window(&app, &label)
@@ -325,6 +402,7 @@ async fn recycle_notepad_window(app: AppHandle, label: String) -> Result<(), App
 /// Pre-shift the window by `(dx, dy)` logical px before starting an OS drag,
 /// so a JS-side deadzone (e.g. tile double-click-to-edit) does not leave the
 /// window lagging the cursor by the deadzone displacement.
+#[cfg(desktop)]
 #[tauri::command]
 fn start_window_drag_with_offset(
     window: tauri::WebviewWindow,
@@ -340,6 +418,7 @@ fn start_window_drag_with_offset(
     Ok(())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn open_tile_window(
     app: AppHandle,
@@ -349,6 +428,7 @@ async fn open_tile_window(
     desktop::open_tile_window(app, note_id, bounds).await
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn toggle_tile_window(
     app: AppHandle,
@@ -358,6 +438,7 @@ async fn toggle_tile_window(
     desktop::toggle_tile_window(app, note_id, bounds).await
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn open_note_in_editor(app: AppHandle, note_id: String) -> Result<(), AppError> {
     desktop::show_main_window(&app)?;
@@ -365,6 +446,7 @@ async fn open_note_in_editor(app: AppHandle, note_id: String) -> Result<(), AppE
     Ok(())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn take_startup_file() -> Option<String> {
     desktop::take_startup_file()
@@ -435,38 +517,53 @@ pub fn try_exit_for_cli_version_or_help() {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_cli::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_clipboard_manager::init())
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if let Some(file_path) = desktop::extract_file_arg(&args) {
-                let _ = app.emit("open-external-file", file_path);
-            }
-            let _ = desktop::show_main_window(app);
-        }))
-        .setup(|app| {
-            if let Ok(store) = default_store() {
-                let data = store.data_dir();
-                let scope = app.asset_protocol_scope();
-                let _ = scope.allow_directory(data.join("images"), true);
-                let _ = scope.allow_directory(data.join("backgrounds"), true);
-            }
-            let updater_state = updater::UpdaterState::new(app.package_info().version.to_string());
-            if let Err(error) = updater_state.initialize() {
-                eprintln!("failed to initialize updater infrastructure: {error}");
-            }
-            app.manage(updater_state);
-            // MSIX installs are updated by the Microsoft Store; the scheduler
-            // must never drive in-app updates against a read-only package.
-            if !updater::platform::has_package_identity() {
-                updater::start_auto_check_scheduler(app.handle().clone());
-            }
-            desktop::setup_desktop(app)?;
-            Ok(())
-        })
-        .on_window_event(desktop::handle_window_event)
+        .plugin(tauri_plugin_opener::init());
+
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+        if let Some(file_path) = desktop::extract_file_arg(&args) {
+            let _ = app.emit("open-external-file", file_path);
+        }
+        let _ = desktop::show_main_window(app);
+    }));
+
+    let builder = builder.setup(|app| {
+        #[cfg(target_os = "android")]
+        {
+            let data_dir = app.path().app_data_dir()?;
+            std::env::set_var("FLORAL_NOTEPAPER_DATA_DIR", &data_dir);
+            std::env::set_var("FLORAL_NOTEPAPER_CONFIG_DIR", &data_dir);
+        }
+        if let Ok(store) = default_store() {
+            let data = store.data_dir();
+            let scope = app.asset_protocol_scope();
+            let _ = scope.allow_directory(data.join("images"), true);
+            let _ = scope.allow_directory(data.join("backgrounds"), true);
+        }
+        let updater_state = updater::UpdaterState::new(app.package_info().version.to_string());
+        if let Err(error) = updater_state.initialize() {
+            eprintln!("failed to initialize updater infrastructure: {error}");
+        }
+        app.manage(updater_state);
+        // MSIX installs are updated by the Microsoft Store; the scheduler
+        // must never drive in-app updates against a read-only package.
+        if !updater::platform::has_package_identity() {
+            updater::start_auto_check_scheduler(app.handle().clone());
+        }
+        #[cfg(desktop)]
+        desktop::setup_desktop(app)?;
+        Ok(())
+    });
+
+    #[cfg(desktop)]
+    let builder = builder.on_window_event(desktop::handle_window_event);
+
+    builder
         .invoke_handler(tauri::generate_handler![
             app_name,
             notes_list,
@@ -490,16 +587,26 @@ pub fn run() {
             images_clean_unused,
             config_get,
             copy_background_image,
+            #[cfg(desktop)]
             config_save,
             config_migrate_data_dir,
+            #[cfg(desktop)]
             global_shortcut_check,
+            #[cfg(desktop)]
             start_shortcut_recording,
+            #[cfg(desktop)]
             stop_shortcut_recording,
+            #[cfg(desktop)]
             open_notepad_window,
+            #[cfg(desktop)]
             recycle_notepad_window,
+            #[cfg(desktop)]
             start_window_drag_with_offset,
+            #[cfg(desktop)]
             open_tile_window,
+            #[cfg(desktop)]
             toggle_tile_window,
+            #[cfg(desktop)]
             open_note_in_editor,
             updater::commands::update_status,
             updater::commands::update_settings_get,
@@ -512,6 +619,7 @@ pub fn run() {
             updater::commands::update_install,
             updater::commands::update_install_prepare_report,
             updater::commands::update_cancel,
+            #[cfg(desktop)]
             take_startup_file
         ])
         .build(tauri::generate_context!())
