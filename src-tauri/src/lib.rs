@@ -1,6 +1,8 @@
+pub mod ai;
 pub mod desktop;
 pub mod json_io;
 pub mod locales;
+pub mod search;
 pub mod services;
 pub mod updater;
 
@@ -512,7 +514,14 @@ pub fn run() {
             updater::commands::update_install,
             updater::commands::update_install_prepare_report,
             updater::commands::update_cancel,
-            take_startup_file
+            take_startup_file,
+            ai::ai_settings_get,
+            ai::ai_settings_save,
+            ai::ai_optimize_note,
+            ai::ai_classify_notes,
+            ai::ai_list_models,
+            ai::ai_test_connection,
+            search::notes_search
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
