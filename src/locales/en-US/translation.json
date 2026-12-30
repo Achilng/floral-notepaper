@@ -59,6 +59,7 @@
   "markdown": {
     "copied": "Copied",
     "copy": "Copy",
+    "copyTask": "Copy task",
     "emptyHint": "Preview of the current note",
     "alert": {
       "note": "Note",
@@ -106,7 +107,8 @@
       "headingText": "Heading",
       "italicText": "Italic text",
       "listItem": "List item",
-      "quoteText": "Blockquote"
+      "quoteText": "Blockquote",
+      "taskItem": "Task item"
     },
     "search": {
       "empty": "No notes yet",
@@ -146,6 +148,7 @@
       "italic": "Italic",
       "ol": "Ordered list",
       "quote": "Blockquote",
+      "task": "Task list",
       "ul": "Unordered list"
     },
     "window": {

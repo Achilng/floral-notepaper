@@ -29,4 +29,26 @@ describe("MarkdownPreview", () => {
     expect(preCloseIndex).toBeGreaterThan(-1);
     expect(buttonIndex).toBeGreaterThan(preCloseIndex);
   });
+
+  test("renders task lists without bullet discs, isolates checked text, and includes copy button", () => {
+    const markup = renderToStaticMarkup(
+      <MarkdownPreview
+        content={"- [x] 父任务\n  - [ ] 未完成子任务\n- [ ] 独立待办"}
+        onContentChange={() => {}}
+      />,
+    );
+
+    expect(markup).toContain("contains-task-list");
+    expect(markup).toContain("list-none");
+    expect(markup).not.toContain("list-disc");
+    expect(markup).toContain('data-task-checked="true"');
+    expect(markup).toContain('data-task-checked="false"');
+    expect(markup).toContain("task-list-item-text");
+    expect(markup).toContain("task-copy-btn");
+
+    const checkedTextIdx = markup.indexOf('<span class="task-list-item-text">父任务</span>');
+    const nestedUlIdx = markup.indexOf('<ul class="contains-task-list', checkedTextIdx);
+    expect(checkedTextIdx).toBeGreaterThan(-1);
+    expect(nestedUlIdx).toBeGreaterThan(checkedTextIdx);
+  });
 });
