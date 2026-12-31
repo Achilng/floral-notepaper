@@ -18,6 +18,9 @@ export interface AppConfig {
   tileColorMode: TileColorMode;
   theme: ThemeOption;
   fontSize: number;
+  previewLineHeight: number;
+  previewParagraphSpacing: number;
+  preserveBlankLines: boolean;
   surfaceFontSize: number;
   tabIndentSize: number;
   externalFileAutoSave: boolean;
