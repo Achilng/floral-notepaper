@@ -109,21 +109,37 @@ export function Tile({
   return (
     <div
       {...divProps}
-      className={`app-surface-frame relative border overflow-hidden select-none shadow-[0_1px_8px_rgba(26,26,24,0.04)] hover:shadow-[0_6px_24px_rgba(26,26,24,0.07)] ${className}`}
+      className={`app-surface-frame group/tile relative flex flex-col border overflow-hidden select-none shadow-[0_1px_8px_rgba(26,26,24,0.04)] hover:shadow-[0_6px_24px_rgba(26,26,24,0.07)] ${className}`}
       style={mergedStyle}
     >
-      <div className="px-4 pt-4 pb-4 h-full overflow-y-auto scrollbar-hidden">
-        {title && (
+      <div
+        data-tile-drag-region="true"
+        className="shrink-0 px-4 pt-3 pb-2 pr-9 select-none cursor-grab active:cursor-grabbing"
+      >
+        {title ? (
           <div
-            className="font-display tracking-wide mb-3 leading-snug"
+            className="font-display tracking-wide leading-snug"
             style={{ color: titleColor, fontSize: `${fontSize + 1}px` }}
           >
             {title}
           </div>
+        ) : (
+          <div
+            aria-hidden="true"
+            className="mx-auto my-1 h-[3px] w-8 rounded-full opacity-40 group-hover/tile:opacity-80 transition-opacity"
+            style={{ backgroundColor: titleColor }}
+          />
         )}
+      </div>
+
+      <div className="flex-1 min-h-0 px-4 pb-4 overflow-y-auto scrollbar-hidden">
         {content ? (
           renderMarkdown ? (
-            <div style={{ color: contentColor }}>
+            <div
+              data-tile-selectable="true"
+              className="select-text cursor-text"
+              style={{ color: contentColor }}
+            >
               <MarkdownPreview
                 content={content}
                 fontSize={fontSize}
@@ -134,7 +150,8 @@ export function Tile({
             </div>
           ) : (
             <div
-              className="leading-[1.8] whitespace-pre-wrap font-body"
+              data-tile-selectable="true"
+              className="leading-[1.8] whitespace-pre-wrap font-body select-text cursor-text"
               style={{ color: contentColor, fontSize: `${fontSize}px` }}
             >
               {content}
