@@ -22,7 +22,7 @@
     "chroma-js": "^3.2.0",
     "i18next": "^27.2.16",
     "indent-textarea": "^4.0.0",
-    "katex": "^0.16.47",
+    "katex": "^0.18.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.4",
